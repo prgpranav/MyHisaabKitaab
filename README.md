@@ -1,4 +1,4 @@
-# LedgerFlow — Excel Transaction Summary, Analytics & Budget Tracker
+# My Hisaab Kitaab — Excel Transaction Summary, Analytics & Budget Tracker
 
 A zero-backend, single-file web app that turns your Excel (`.xlsx`, `.xls`) or `.csv` transaction spreadsheet into interactive **monthwise, quarterwise, and yearwise** summaries, deep analytics, budget tracking, and downloadable **PDF analysis reports**. All data stays 100% private in your browser.
 
@@ -39,7 +39,7 @@ Just double-click `index.html` (or open it in Chrome, Edge, Firefox, or Safari).
 ```bash
 git init
 git add .
-git commit -m "Initial commit: LedgerFlow transaction tracker"
+git commit -m "Initial commit: My Hisaab Kitaab transaction tracker"
 git branch -M main
 git remote add origin https://github.com/<your-username>/<your-repo>.git
 git push -u origin main
