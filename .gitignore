@@ -1,0 +1,14 @@
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs & temp files
+*.log
+*.tmp
+
+# Protect private spreadsheets from accidental commits
+*.xlsx
+*.xls
+*.csv
+!sample_template.csv

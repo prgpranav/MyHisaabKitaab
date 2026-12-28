@@ -1,0 +1,2987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LedgerFlow — Excel Transaction Summary, Analytics & Budget Tracker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-btn {
+      position: relative;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      color: #4f46e5;
+      background-color: #eef2ff;
+    }
+    .tab-btn.active::after {
+      content: '';
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 0;
+      height: 2px;
+      background-color: #4f46e5;
+      border-radius: 9999px;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.875rem;
+      box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+    }
+    .drop-active {
+      border-color: #4f46e5 !important;
+      background-color: #eef2ff !important;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .table-scroll::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @media print {
+      header, .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <i data-lucide="wallet" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">LedgerFlow</h1>
+            <p class="text-[11px] text-slate-500 hidden sm:block truncate">Excel Transaction Summary, Analytics &amp; Budget Tracker</p>
+          </div>
+        </div>
+
+        <!-- Primary Actions -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-download-template" type="button"
+            class="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+            <span>Template</span>
+          </button>
+          <button id="btn-open-pdf" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition">
+            <i data-lucide="file-down" class="w-4 h-4 text-rose-600"></i>
+            <span class="hidden sm:inline">Export PDF</span>
+          </button>
+          <button id="btn-open-add" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition">
+            <i data-lucide="plus" class="w-4 h-4 text-indigo-600"></i>
+            <span class="hidden sm:inline">Add Entry</span>
+          </button>
+          <button id="btn-open-upload" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 shadow-sm transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>Upload Excel</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1 overflow-x-auto pb-2 -mb-px no-scrollbar" aria-label="Primary">
+        <button type="button" data-tab="overview" class="tab-btn active px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Overview</span>
+        </button>
+        <button type="button" data-tab="analytics" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>Analytics</span>
+        </button>
+        <button type="button" data-tab="summaries" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="calendar-range" class="w-4 h-4"></i>
+          <span>Month / Qtr / Year</span>
+        </button>
+        <button type="button" data-tab="budget" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="target" class="w-4 h-4"></i>
+          <span>Budget</span>
+        </button>
+        <button type="button" data-tab="transactions" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="list" class="w-4 h-4"></i>
+          <span>Transactions</span>
+          <span id="nav-txn-count" class="ml-0.5 text-[11px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+    <!-- Data Source Banner -->
+    <div id="source-banner" class="rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div class="flex items-start sm:items-center gap-2.5 text-xs sm:text-sm text-indigo-900">
+        <i data-lucide="info" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5 sm:mt-0"></i>
+        <span id="source-banner-text">Showing sample ledger (includes your 4 rows from 14-08-2025). Upload your <strong>.xlsx / .xls / .csv</strong> spreadsheet to analyze your real data — everything runs locally in your browser.</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-only-user-sample" type="button" class="text-xs font-medium text-indigo-700 hover:text-indigo-900 underline underline-offset-2 whitespace-nowrap">Only my 4 rows</button>
+        <span class="text-indigo-300">|</span>
+        <button id="btn-reset-demo" type="button" class="text-xs font-medium text-indigo-700 hover:text-indigo-900 underline underline-offset-2 whitespace-nowrap hidden">Restore demo</button>
+        <button id="btn-clear-data" type="button" class="text-xs font-medium text-rose-600 hover:text-rose-800 underline underline-offset-2 whitespace-nowrap">Clear all</button>
+      </div>
+    </div>
+
+    <!-- Global Filter Bar -->
+    <section class="card p-3.5 sm:p-4">
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="flex-1 min-w-[115px] sm:flex-none sm:w-32">
+          <label for="filter-year" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Year</label>
+          <select id="filter-year" class="w-full px-2.5 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+            <option value="ALL">All Years</option>
+          </select>
+        </div>
+        <div class="flex-1 min-w-[115px] sm:flex-none sm:w-32">
+          <label for="filter-quarter" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Quarter</label>
+          <select id="filter-quarter" class="w-full px-2.5 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+            <option value="ALL">All Quarters</option>
+            <option value="Q1">Q1 (Jan–Mar)</option>
+            <option value="Q2">Q2 (Apr–Jun)</option>
+            <option value="Q3">Q3 (Jul–Sep)</option>
+            <option value="Q4">Q4 (Oct–Dec)</option>
+          </select>
+        </div>
+        <div class="flex-1 min-w-[115px] sm:flex-none sm:w-36">
+          <label for="filter-month" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Month</label>
+          <select id="filter-month" class="w-full px-2.5 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+            <option value="ALL">All Months</option>
+            <option value="01">January</option>
+            <option value="02">February</option>
+            <option value="03">March</option>
+            <option value="04">April</option>
+            <option value="05">May</option>
+            <option value="06">June</option>
+            <option value="07">July</option>
+            <option value="08">August</option>
+            <option value="09">September</option>
+            <option value="10">October</option>
+            <option value="11">November</option>
+            <option value="12">December</option>
+          </select>
+        </div>
+        <div class="flex-1 min-w-[115px] sm:flex-none sm:w-32">
+          <label for="filter-mode" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Mode</label>
+          <select id="filter-mode" class="w-full px-2.5 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+            <option value="ALL">All Modes</option>
+          </select>
+        </div>
+        <div class="flex-1 min-w-[140px] sm:flex-none sm:w-44">
+          <label for="filter-type" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Type of Transaction</label>
+          <select id="filter-type" class="w-full px-2.5 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+            <option value="ALL">All Types</option>
+          </select>
+        </div>
+        <button id="btn-reset-filters" type="button"
+          class="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition inline-flex items-center gap-1.5">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>Reset</span>
+        </button>
+        <div class="ml-auto text-right hidden xl:block">
+          <p class="text-[11px] text-slate-500">Showing</p>
+          <p id="filter-status-text" class="text-xs font-semibold text-slate-800 tabular-nums">0 transactions</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section id="kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-slate-500">Total Received</span>
+          <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="arrow-down-left" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <p id="kpi-received" class="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">₹0</p>
+        <p id="kpi-received-sub" class="text-[11px] text-emerald-600 mt-1">0 inflow entries</p>
+      </div>
+
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-slate-500">Total Paid</span>
+          <span class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+            <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <p id="kpi-paid" class="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">₹0</p>
+        <p id="kpi-paid-sub" class="text-[11px] text-rose-600 mt-1">0 outflow entries</p>
+      </div>
+
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-slate-500">Net Cash Flow</span>
+          <span class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="scale" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <p id="kpi-net" class="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">₹0</p>
+        <p id="kpi-net-sub" class="text-[11px] text-slate-500 mt-1">Savings rate: 0%</p>
+      </div>
+
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-slate-500">Cash Holding</span>
+          <span class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+            <i data-lucide="banknote" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <p id="kpi-cash" class="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">₹0</p>
+        <p id="kpi-cash-sub" class="text-[11px] text-slate-500 mt-1">Latest recorded</p>
+      </div>
+
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-slate-500">Bank Holding</span>
+          <span class="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+            <i data-lucide="landmark" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <p id="kpi-bank" class="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">₹0</p>
+        <p id="kpi-total-holding" class="text-[11px] text-sky-700 font-medium mt-1">Total: ₹0</p>
+      </div>
+    </section>
+
+    <!-- TAB 1: OVERVIEW -->
+    <div id="view-overview" class="space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- Main Trend Chart -->
+        <div class="card p-4 sm:p-5 lg:col-span-2 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold text-slate-900">Received vs Paid Trend</h2>
+              <p class="text-xs text-slate-500">Track income, spending, and net cash flow over time</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg">
+              <button type="button" data-trend-period="monthly" class="trend-period-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-slate-900 shadow-sm">Monthly</button>
+              <button type="button" data-trend-period="quarterly" class="trend-period-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600">Quarterly</button>
+              <button type="button" data-trend-period="yearly" class="trend-period-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600">Yearly</button>
+              <span class="w-px h-4 bg-slate-300 mx-0.5"></span>
+              <button type="button" data-trend-style="bar" class="trend-style-btn px-2 py-1 rounded-md text-xs font-medium bg-white text-slate-900 shadow-sm" title="Bar Chart">Bar</button>
+              <button type="button" data-trend-style="line" class="trend-style-btn px-2 py-1 rounded-md text-xs font-medium text-slate-600" title="Line Chart">Line</button>
+            </div>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="chart-trend"></canvas>
+          </div>
+        </div>
+
+        <!-- Category Spending Doughnut -->
+        <div class="card p-4 sm:p-5 flex flex-col">
+          <div class="mb-3">
+            <h2 class="text-sm sm:text-base font-semibold text-slate-900">Spending by Type</h2>
+            <p class="text-xs text-slate-500">Distribution of Paid amounts</p>
+          </div>
+          <div class="relative h-56 w-full">
+            <canvas id="chart-category"></canvas>
+          </div>
+          <div id="category-legend" class="mt-3 space-y-1.5 max-h-36 overflow-y-auto pr-1 text-xs"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- Cash & Bank Holding Trend -->
+        <div class="card p-4 sm:p-5 lg:col-span-2 flex flex-col">
+          <div class="mb-4">
+            <h2 class="text-sm sm:text-base font-semibold text-slate-900">Cash &amp; Bank Holding Trend</h2>
+            <p class="text-xs text-slate-500">End-of-period balances recorded in your sheet</p>
+          </div>
+          <div class="relative h-64 w-full">
+            <canvas id="chart-holdings"></canvas>
+          </div>
+        </div>
+
+        <!-- Mode Split -->
+        <div class="card p-4 sm:p-5 flex flex-col">
+          <div class="mb-4">
+            <h2 class="text-sm sm:text-base font-semibold text-slate-900">By Payment Mode</h2>
+            <p class="text-xs text-slate-500">Cash vs UPI vs Bank activity</p>
+          </div>
+          <div id="mode-breakdown" class="space-y-3 flex-1"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: DEEP ANALYTICS -->
+    <div id="view-analytics" class="hidden space-y-5">
+      <!-- 6 Analytical KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
+        <div class="card p-3.5">
+          <p class="text-[11px] font-medium text-slate-500">Avg Monthly Income</p>
+          <p id="an-avg-income" class="text-lg font-bold text-emerald-700 tabular-nums mt-1">₹0</p>
+          <p id="an-avg-income-sub" class="text-[10px] text-slate-400 mt-0.5">Across 0 months</p>
+        </div>
+        <div class="card p-3.5">
+          <p class="text-[11px] font-medium text-slate-500">Avg Monthly Spend</p>
+          <p id="an-avg-spend" class="text-lg font-bold text-rose-700 tabular-nums mt-1">₹0</p>
+          <p id="an-avg-spend-sub" class="text-[10px] text-slate-400 mt-0.5">Across 0 months</p>
+        </div>
+        <div class="card p-3.5">
+          <p class="text-[11px] font-medium text-slate-500">Avg Daily Spend</p>
+          <p id="an-avg-daily" class="text-lg font-bold text-slate-900 tabular-nums mt-1">₹0</p>
+          <p id="an-avg-daily-sub" class="text-[10px] text-slate-400 mt-0.5">0 active days span</p>
+        </div>
+        <div class="card p-3.5">
+          <p class="text-[11px] font-medium text-slate-500">Expense Ratio</p>
+          <p id="an-burn-ratio" class="text-lg font-bold text-indigo-700 tabular-nums mt-1">0%</p>
+          <p class="text-[10px] text-slate-400 mt-0.5">Paid ÷ Received</p>
+        </div>
+        <div class="card p-3.5">
+          <p class="text-[11px] font-medium text-slate-500">Largest Expense</p>
+          <p id="an-max-expense" class="text-lg font-bold text-slate-900 tabular-nums mt-1">₹0</p>
+          <p id="an-max-expense-sub" class="text-[10px] text-slate-500 truncate mt-0.5">—</p>
+        </div>
+        <div class="card p-3.5">
+          <p class="text-[11px] font-medium text-slate-500">Top Category</p>
+          <p id="an-top-cat" class="text-base font-bold text-slate-900 truncate mt-1">—</p>
+          <p id="an-top-cat-sub" class="text-[10px] text-slate-500 mt-0.5">0% of total paid</p>
+        </div>
+      </div>
+
+      <!-- Smart Insights Banner -->
+      <div class="card p-4 sm:p-5 bg-gradient-to-br from-indigo-50/70 via-white to-slate-50 border-indigo-100">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">Automated Financial Insights</h2>
+            <p class="text-[11px] text-slate-500">Generated dynamically from your currently filtered transactions</p>
+          </div>
+        </div>
+        <ul id="smart-insights-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs text-slate-700"></ul>
+      </div>
+
+      <!-- Cumulative Cash Flow + Weekday Spending -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="card p-4 sm:p-5 lg:col-span-2 flex flex-col">
+          <div class="mb-3">
+            <h3 class="text-sm font-semibold text-slate-900">Cumulative Net Cash Flow</h3>
+            <p class="text-xs text-slate-500">Running surplus (Received − Paid) across your timeline</p>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="chart-cumulative"></canvas>
+          </div>
+        </div>
+        <div class="card p-4 sm:p-5 flex flex-col">
+          <div class="mb-3">
+            <h3 class="text-sm font-semibold text-slate-900">Spending by Day of Week</h3>
+            <p class="text-xs text-slate-500">See which weekdays drive your spending</p>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="chart-weekday"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stacked Category Over Time + Top 5 Expenses -->
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+        <div class="card p-4 sm:p-5 lg:col-span-3 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900">Category Mix Over Time</h3>
+              <p class="text-xs text-slate-500">Stacked spending breakdown by top transaction types</p>
+            </div>
+            <div class="inline-flex bg-slate-100 p-1 rounded-lg">
+              <button type="button" data-stack-period="monthly" class="stack-period-btn px-2 py-1 rounded-md text-[11px] font-medium bg-white text-slate-900 shadow-sm">Monthly</button>
+              <button type="button" data-stack-period="quarterly" class="stack-period-btn px-2 py-1 rounded-md text-[11px] font-medium text-slate-600">Quarterly</button>
+              <button type="button" data-stack-period="yearly" class="stack-period-btn px-2 py-1 rounded-md text-[11px] font-medium text-slate-600">Yearly</button>
+            </div>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="chart-stacked-cat"></canvas>
+          </div>
+        </div>
+
+        <div class="card p-4 sm:p-5 lg:col-span-2 flex flex-col">
+          <div class="mb-3">
+            <h3 class="text-sm font-semibold text-slate-900">Top 5 Largest Expenses</h3>
+            <p class="text-xs text-slate-500">Biggest single outflows in the selected range</p>
+          </div>
+          <div id="top-expenses-list" class="space-y-2.5 flex-1 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <!-- Period-over-Period Growth Table -->
+      <div class="card p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Period-over-Period Growth</h3>
+            <p class="text-xs text-slate-500">Compare Received, Paid &amp; Net Flow changes against the previous period</p>
+          </div>
+          <div class="inline-flex bg-slate-100 p-1 rounded-lg">
+            <button type="button" data-growth-period="monthly" class="growth-period-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-slate-900 shadow-sm">MoM</button>
+            <button type="button" data-growth-period="quarterly" class="growth-period-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600">QoQ</button>
+            <button type="button" data-growth-period="yearly" class="growth-period-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600">YoY</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto table-scroll">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead class="bg-slate-50 text-slate-600 border-y border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3 font-semibold">Period</th>
+                <th class="py-2.5 px-3 font-semibold text-right">Received</th>
+                <th class="py-2.5 px-3 font-semibold text-right">Inflow Change</th>
+                <th class="py-2.5 px-3 font-semibold text-right">Paid</th>
+                <th class="py-2.5 px-3 font-semibold text-right">Spend Change</th>
+                <th class="py-2.5 px-3 font-semibold text-right">Net Flow</th>
+              </tr>
+            </thead>
+            <tbody id="growth-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: MONTHWISE, QUARTERWISE & YEARWISE SUMMARIES -->
+    <div id="view-summaries" class="hidden space-y-5">
+      <div class="card p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold text-slate-900">Period Summaries</h2>
+            <p class="text-xs text-slate-500">Click any row to filter the entire dashboard to that period</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex bg-slate-100 p-1 rounded-lg">
+              <button type="button" data-sum-mode="monthly" class="sum-mode-btn px-3 py-1.5 rounded-md text-xs font-medium bg-white text-slate-900 shadow-sm">Monthwise</button>
+              <button type="button" data-sum-mode="quarterly" class="sum-mode-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600">Quarterwise</button>
+              <button type="button" data-sum-mode="yearly" class="sum-mode-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600">Yearwise</button>
+              <button type="button" data-sum-mode="matrix" class="sum-mode-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600">Type × Month</button>
+            </div>
+            <button id="btn-export-summary" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>CSV</span>
+            </button>
+            <button id="btn-export-summary-pdf" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100">
+              <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+              <span>PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto table-scroll">
+          <table id="summary-table" class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead id="summary-thead" class="bg-slate-50 text-slate-600 border-y border-slate-200"></thead>
+            <tbody id="summary-tbody" class="divide-y divide-slate-100"></tbody>
+            <tfoot id="summary-tfoot" class="bg-slate-50 font-semibold text-slate-900 border-y border-slate-200"></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- Summary Quick Chart -->
+      <div class="card p-4 sm:p-5">
+        <div class="mb-3">
+          <h3 class="text-sm font-semibold text-slate-900">Net Savings Flow Comparison</h3>
+          <p class="text-xs text-slate-500">Surplus (green) vs deficit (red) for each period</p>
+        </div>
+        <div class="relative h-64 w-full">
+          <canvas id="chart-net-flow"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: BUDGET PLANNER -->
+    <div id="view-budget" class="hidden space-y-5">
+      <div class="card p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold text-slate-900">Monthly Budget Planner</h2>
+            <p id="budget-context-label" class="text-xs text-slate-500">Comparing against average monthly spending across filtered periods</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="budget-buffer" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg">
+              <option value="0">Exact Avg (0%)</option>
+              <option value="10" selected>Avg + 10% Buffer</option>
+              <option value="-10">Save 10% (-10%)</option>
+              <option value="-20">Strict (-20%)</option>
+            </select>
+            <button id="btn-auto-budget" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Auto-Suggest</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+          <div>
+            <p class="text-xs text-slate-500">Total Monthly Budget</p>
+            <p id="budget-total-limit" class="text-xl font-bold text-slate-900 tabular-nums mt-0.5">₹0</p>
+          </div>
+          <div>
+            <p id="budget-spent-title" class="text-xs text-slate-500">Actual Spent</p>
+            <p id="budget-total-spent" class="text-xl font-bold text-slate-900 tabular-nums mt-0.5">₹0</p>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500">Remaining / Variance</p>
+            <p id="budget-total-remaining" class="text-xl font-bold text-emerald-600 tabular-nums mt-0.5">₹0</p>
+          </div>
+          <div class="md:col-span-3">
+            <div class="flex justify-between text-[11px] text-slate-600 mb-1">
+              <span>Overall Utilization</span>
+              <span id="budget-total-pct" class="font-semibold tabular-nums">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+              <div id="budget-total-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+        <div class="card p-4 sm:p-5 lg:col-span-3">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900">Category Budgets</h3>
+              <p class="text-xs text-slate-500">Adjust monthly limits (saved automatically in your browser)</p>
+            </div>
+            <button id="btn-add-budget-cat" type="button" class="text-xs font-medium text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1">
+              <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+              <span>Add Type</span>
+            </button>
+          </div>
+          <div id="budget-list" class="space-y-3.5 max-h-[420px] overflow-y-auto pr-1"></div>
+        </div>
+
+        <div class="card p-4 sm:p-5 lg:col-span-2 flex flex-col">
+          <div class="mb-3">
+            <h3 class="text-sm font-semibold text-slate-900">Budget vs Actual</h3>
+            <p class="text-xs text-slate-500">Spot overspending categories at a glance</p>
+          </div>
+          <div class="relative h-80 w-full">
+            <canvas id="chart-budget"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: TRANSACTIONS LEDGER -->
+    <div id="view-transactions" class="hidden space-y-4">
+      <div class="card p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="relative flex-1 min-w-[200px] max-w-sm">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="txn-search" type="text" placeholder="Search description, type, mode..."
+              class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-sort-date" type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50">
+              <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i>
+              <span id="sort-label">Newest first</span>
+            </button>
+            <button id="btn-export-csv" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto table-scroll">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead class="bg-slate-50 text-slate-600 border-y border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3 font-semibold whitespace-nowrap">Date</th>
+                <th class="py-2.5 px-3 font-semibold whitespace-nowrap">Mode</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Received</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Paid</th>
+                <th class="py-2.5 px-3 font-semibold whitespace-nowrap">Type Of Transaction</th>
+                <th class="py-2.5 px-3 font-semibold min-w-[200px]">Description</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Cash Holding</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Bank Holding</th>
+                <th class="py-2.5 px-2 font-semibold text-center w-10"></th>
+              </tr>
+            </thead>
+            <tbody id="txn-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 mt-2 border-t border-slate-100 text-xs text-slate-600">
+          <span id="txn-page-info">Showing 0–0 of 0</span>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-prev-page" type="button" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 disabled:opacity-40">Prev</button>
+            <button id="btn-next-page" type="button" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 disabled:opacity-40">Next</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- PDF EXPORT MODAL -->
+  <div id="modal-pdf" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <form id="form-export-pdf" class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-semibold text-slate-900">Export PDF Analysis Report</h3>
+          <p class="text-xs text-slate-500">Generates a crisp, shareable report with tables, insights &amp; charts</p>
+        </div>
+        <button id="btn-close-pdf" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs sm:text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Report Title</label>
+          <input name="pdfTitle" type="text" value="LedgerFlow Financial Analysis Report" required
+            class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Summary Granularity</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
+              <input type="radio" name="pdfScope" value="all" checked class="text-indigo-600 focus:ring-indigo-500" />
+              <div>
+                <p class="text-xs font-semibold text-slate-800">Full Executive Report</p>
+                <p class="text-[10px] text-slate-500">Month, Quarter &amp; Year</p>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
+              <input type="radio" name="pdfScope" value="monthly" class="text-indigo-600 focus:ring-indigo-500" />
+              <div>
+                <p class="text-xs font-semibold text-slate-800">Monthwise</p>
+                <p class="text-[10px] text-slate-500">Monthly table &amp; growth</p>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
+              <input type="radio" name="pdfScope" value="quarterly" class="text-indigo-600 focus:ring-indigo-500" />
+              <div>
+                <p class="text-xs font-semibold text-slate-800">Quarterwise</p>
+                <p class="text-[10px] text-slate-500">Q1–Q4 comparison</p>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
+              <input type="radio" name="pdfScope" value="yearly" class="text-indigo-600 focus:ring-indigo-500" />
+              <div>
+                <p class="text-xs font-semibold text-slate-800">Yearwise</p>
+                <p class="text-[10px] text-slate-500">Annual summary</p>
+              </div>
+            </label>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Include Sections</label>
+          <div class="grid grid-cols-2 gap-2 text-xs text-slate-700">
+            <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" name="incInsights" checked class="rounded text-indigo-600" /><span>Smart Insights</span></label>
+            <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" name="incCategories" checked class="rounded text-indigo-600" /><span>Category &amp; Mode Split</span></label>
+            <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" name="incBudget" checked class="rounded text-indigo-600" /><span>Budget vs Actual</span></label>
+            <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" name="incTopExp" checked class="rounded text-indigo-600" /><span>Top 5 Expenses</span></label>
+            <label class="inline-flex items-center gap-2 cursor-pointer col-span-2"><input type="checkbox" name="incCharts" checked class="rounded text-indigo-600" /><span>Embedded Chart Snapshots (from active charts)</span></label>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+          Note: PDF uses standard <strong>Rs.</strong> formatting so currency figures print cleanly on all PDF viewers. Only currently filtered transactions are included.
+        </p>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+        <button id="btn-cancel-pdf" type="button" class="px-3.5 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50">Cancel</button>
+        <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 rounded-lg hover:bg-rose-700 inline-flex items-center gap-1.5">
+          <i data-lucide="file-down" class="w-4 h-4"></i>
+          <span>Generate &amp; Download PDF</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- UPLOAD EXCEL MODAL -->
+  <div id="modal-upload" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-semibold text-slate-900">Import Excel / CSV Spreadsheet</h3>
+          <p class="text-xs text-slate-500">Auto-matches your exact columns (even with extra spaces)</p>
+        </div>
+        <button id="btn-close-upload" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div id="drop-zone" class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center transition cursor-pointer hover:border-indigo-400 hover:bg-slate-50">
+          <input id="file-input" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+          <div class="w-11 h-11 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="file-up" class="w-6 h-6"></i>
+          </div>
+          <p class="text-sm font-medium text-slate-800">Drop your Excel (.xlsx / .xls) or CSV file here</p>
+          <p class="text-xs text-slate-500 mt-1">or <span class="text-indigo-600 font-semibold underline">browse from your device</span></p>
+        </div>
+
+        <div id="import-preview" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
+            <div class="flex items-center gap-2 text-xs text-slate-700 min-w-0">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+              <span id="import-filename" class="font-medium truncate">file.xlsx</span>
+            </div>
+            <select id="import-sheet-select" class="text-xs bg-white border border-slate-200 rounded-md px-2 py-1"></select>
+          </div>
+
+          <div class="text-xs text-slate-600">
+            <p class="font-semibold text-slate-800 mb-1.5">Column Mapping</p>
+            <div id="column-mapper" class="grid grid-cols-2 gap-2"></div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input id="import-replace" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+              <span>Replace current data</span>
+            </label>
+            <button id="btn-confirm-import" type="button"
+              class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition">
+              Import Transactions
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-lg bg-slate-50 border border-slate-200 p-3">
+          <p class="text-[11px] font-semibold text-slate-700 mb-1">Expected Columns</p>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            <code class="bg-white px-1 py-0.5 rounded border border-slate-200">Date</code>
+            <code class="bg-white px-1 py-0.5 rounded border border-slate-200">Mode</code>
+            <code class="bg-white px-1 py-0.5 rounded border border-slate-200">Received</code>
+            <code class="bg-white px-1 py-0.5 rounded border border-slate-200">Paid</code>
+            <code class="bg-white px-1 py-0.5 rounded border border-slate-200">Type Of Transaction</code>
+            <code class="bg-white px-1 py-0.5 rounded border border-slate-200">Description</code>
+            <code class="bg-white px-1 py-0.5 rounded border border-slate-200">Cash Holding</code>
+            <code class="bg-white px-1 py-0.5 rounded border border-slate-200">Bank Holding</code>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD TRANSACTION MODAL -->
+  <div id="modal-add" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <form id="form-add-txn" class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <h3 class="text-base font-semibold text-slate-900">Add Transaction</h3>
+        <button id="btn-close-add" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs sm:text-sm">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Date</label>
+          <input name="date" type="date" required class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Mode</label>
+          <select name="mode" required class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="Bank">Bank</option>
+            <option value="Card">Card</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Received (₹)</label>
+          <input name="received" type="number" step="0.01" min="0" value="0" class="w-full px-3 py-2 border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Paid (₹)</label>
+          <input name="paid" type="number" step="0.01" min="0" value="0" class="w-full px-3 py-2 border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-medium text-slate-600 mb-1">Type Of Transaction</label>
+          <input name="type" list="type-suggestions" required placeholder="e.g., Food, Grocery, Travel, Allowance" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          <datalist id="type-suggestions"></datalist>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+          <input name="description" type="text" required placeholder="Short note about the transaction" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Cash Holding (₹) <span class="text-slate-400">(auto if blank)</span></label>
+          <input name="cashHolding" type="number" step="0.01" placeholder="Auto-calc" class="w-full px-3 py-2 border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Bank Holding (₹) <span class="text-slate-400">(auto if blank)</span></label>
+          <input name="bankHolding" type="number" step="0.01" placeholder="Auto-calc" class="w-full px-3 py-2 border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+        <button id="btn-cancel-add" type="button" class="px-3.5 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50">Cancel</button>
+        <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700">Save Entry</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ADD BUDGET CATEGORY MODAL -->
+  <div id="modal-budget-cat" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <form id="form-budget-cat" class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <h3 class="text-base font-semibold text-slate-900">Add Budget Category</h3>
+        <button id="btn-close-budget-cat" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Type Of Transaction</label>
+          <input name="catName" type="text" required placeholder="e.g., Stationery, Books, Gym" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Monthly Limit (₹)</label>
+          <input name="catLimit" type="number" min="0" step="1" required value="1000" class="w-full px-3 py-2 border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+        <button id="btn-cancel-budget-cat" type="button" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg">Cancel</button>
+        <button type="submit" class="px-4 py-1.5 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. INITIAL DATA (Exact 4 rows from user + realistic demo months)
+    // =========================================================================
+    const USER_PROVIDED_ROWS = [
+      { id: 'u1', date: '2025-08-14', mode: 'Cash', received: 0, paid: 70,  type: 'Food',                description: 'veg thali- svc canteen',            cashHolding: 5800, bankHolding: 15299 },
+      { id: 'u2', date: '2025-08-14', mode: 'Cash', received: 0, paid: 700, type: 'Capital Expenditure', description: 'Pillow, Suspain, mug, umbrella',    cashHolding: 5100, bankHolding: 15299 },
+      { id: 'u3', date: '2025-08-14', mode: 'UPI',  received: 0, paid: 39,  type: 'Grocery',             description: 'chinni, chai patti, bartan Sabun',  cashHolding: 5090, bankHolding: 15299 },
+      { id: 'u4', date: '2025-08-14', mode: 'Cash', received: 0, paid: 10,  type: 'Grocery',             description: 'Milk Packet',                       cashHolding: 5090, bankHolding: 15299 }
+    ];
+
+    const DEMO_SEED_ROWS = [
+      ...USER_PROVIDED_ROWS,
+      { id: 'd1',  date: '2025-08-02', mode: 'UPI',  received: 12000, paid: 0,    type: 'Allowance',           description: 'Monthly allowance transfer',         cashHolding: 5870, bankHolding: 15338 },
+      { id: 'd2',  date: '2025-08-18', mode: 'UPI',  received: 0,     paid: 420,  type: 'Travel',              description: 'Metro card recharge & auto',         cashHolding: 5090, bankHolding: 14879 },
+      { id: 'd3',  date: '2025-08-22', mode: 'UPI',  received: 0,     paid: 650,  type: 'Food',                description: 'Canteen & weekend dinner',           cashHolding: 5090, bankHolding: 14229 },
+      { id: 'd4',  date: '2025-08-26', mode: 'Cash', received: 0,     paid: 310,  type: 'Grocery',             description: 'Fruits, bread, eggs & tea',          cashHolding: 4780, bankHolding: 14229 },
+      { id: 'd5',  date: '2025-09-01', mode: 'UPI',  received: 12000, paid: 0,    type: 'Allowance',           description: 'September allowance',                cashHolding: 4780, bankHolding: 26229 },
+      { id: 'd6',  date: '2025-09-05', mode: 'UPI',  received: 0,     paid: 1850, type: 'Food',                description: 'Monthly mess & tiffin',              cashHolding: 4780, bankHolding: 24379 },
+      { id: 'd7',  date: '2025-09-12', mode: 'Cash', received: 0,     paid: 920,  type: 'Grocery',             description: 'Ration & household supplies',        cashHolding: 3860, bankHolding: 24379 },
+      { id: 'd8',  date: '2025-09-18', mode: 'UPI',  received: 0,     paid: 480,  type: 'Travel',              description: 'Local travel & metro',               cashHolding: 3860, bankHolding: 23899 },
+      { id: 'd9',  date: '2025-09-25', mode: 'UPI',  received: 0,     paid: 1200, type: 'Capital Expenditure', description: 'Study lamp & notebook pack',         cashHolding: 3860, bankHolding: 22699 },
+      { id: 'd10', date: '2025-10-02', mode: 'UPI',  received: 13500, paid: 0,    type: 'Allowance',           description: 'October allowance + bonus',          cashHolding: 3860, bankHolding: 36199 },
+      { id: 'd11', date: '2025-10-08', mode: 'UPI',  received: 0,     paid: 2100, type: 'Food',                description: 'Dining & canteen meals',             cashHolding: 3860, bankHolding: 34099 },
+      { id: 'd12', date: '2025-10-14', mode: 'Cash', received: 0,     paid: 780,  type: 'Grocery',             description: 'Weekly milk & vegetables',           cashHolding: 3080, bankHolding: 34099 },
+      { id: 'd13', date: '2025-10-20', mode: 'UPI',  received: 0,     paid: 550,  type: 'Travel',              description: 'Cab & metro pass',                   cashHolding: 3080, bankHolding: 33549 },
+      { id: 'd14', date: '2025-11-01', mode: 'UPI',  received: 12000, paid: 0,    type: 'Allowance',           description: 'November allowance',                 cashHolding: 3080, bankHolding: 45549 },
+      { id: 'd15', date: '2025-11-10', mode: 'UPI',  received: 0,     paid: 2450, type: 'Food',                description: 'Food & festive snacks',              cashHolding: 3080, bankHolding: 43099 },
+      { id: 'd16', date: '2025-11-16', mode: 'Cash', received: 0,     paid: 1050, type: 'Grocery',             description: 'Dry fruits, milk & groceries',       cashHolding: 2030, bankHolding: 43099 },
+      { id: 'd17', date: '2025-12-03', mode: 'UPI',  received: 15000, paid: 0,    type: 'Allowance',           description: 'December allowance',                 cashHolding: 2030, bankHolding: 58099 },
+      { id: 'd18', date: '2025-12-11', mode: 'UPI',  received: 0,     paid: 1950, type: 'Food',                description: 'Canteen & outings',                  cashHolding: 2030, bankHolding: 56149 },
+      { id: 'd19', date: '2025-12-19', mode: 'UPI',  received: 0,     paid: 620,  type: 'Travel',              description: 'Winter trip train ticket',           cashHolding: 2030, bankHolding: 55529 },
+      { id: 'd20', date: '2026-01-02', mode: 'UPI',  received: 13000, paid: 0,    type: 'Allowance',           description: 'January 2026 allowance',             cashHolding: 4000, bankHolding: 66559 },
+      { id: 'd21', date: '2026-01-09', mode: 'Cash', received: 0,     paid: 1120, type: 'Grocery',             description: 'Monthly kitchen groceries',          cashHolding: 2880, bankHolding: 66559 },
+      { id: 'd22', date: '2026-01-15', mode: 'UPI',  received: 0,     paid: 1740, type: 'Food',                description: 'Mess & canteen charges',             cashHolding: 2880, bankHolding: 64819 },
+      { id: 'd23', date: '2026-02-01', mode: 'UPI',  received: 13000, paid: 0,    type: 'Allowance',           description: 'February 2026 allowance',            cashHolding: 2880, bankHolding: 77819 },
+      { id: 'd24', date: '2026-02-11', mode: 'UPI',  received: 0,     paid: 1680, type: 'Food',                description: 'Regular meals & coffee',             cashHolding: 2880, bankHolding: 76139 },
+      { id: 'd25', date: '2026-02-18', mode: 'Cash', received: 0,     paid: 640,  type: 'Travel',              description: 'Metro recharge & commuting',         cashHolding: 2240, bankHolding: 76139 }
+    ];
+
+    const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const FULL_MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const WEEKDAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0]; // Mon -> Sun
+    const CHART_COLORS = ['#4f46e5', '#10b981', '#f59e0b', '#f43f5e', '#0ea5e9', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b', '#f97316'];
+
+    const CANONICAL_FIELDS = [
+      { key: 'date',        label: 'Date',                aliases: ['date', 'txn date', 'transaction date', 'day'] },
+      { key: 'mode',        label: 'Mode',                aliases: ['mode', 'payment mode', 'method', 'pay mode', 'channel'] },
+      { key: 'received',    label: 'Received',            aliases: ['received', 'credit', 'income', 'inflow', 'cr', 'amount received'] },
+      { key: 'paid',        label: 'Paid',                aliases: ['paid', 'debit', 'expense', 'outflow', 'spent', 'dr', 'amount paid'] },
+      { key: 'type',        label: 'Type Of Transaction', aliases: ['type of transaction', 'type', 'category', 'txn type', 'transaction type', 'head'] },
+      { key: 'description', label: 'Description',         aliases: ['description', 'desc', 'narration', 'notes', 'details', 'particulars', 'remarks'] },
+      { key: 'cashHolding', label: 'Cash Holding',        aliases: ['cash holding', 'cash balance', 'cash in hand', 'cash'] },
+      { key: 'bankHolding', label: 'Bank Holding',        aliases: ['bank holding', 'bank balance', 'account balance', 'bank'] }
+    ];
+
+    // =========================================================================
+    // 2. APP STATE & PERSISTENCE
+    // =========================================================================
+    const state = {
+      transactions: [],
+      sourceMode: 'demo',
+      sourceFileName: '',
+      activeTab: 'overview',
+      filters: { year: 'ALL', quarter: 'ALL', month: 'ALL', mode: 'ALL', type: 'ALL' },
+      trendPeriod: 'monthly',
+      trendStyle: 'bar',
+      stackPeriod: 'monthly',
+      growthPeriod: 'monthly',
+      summaryMode: 'monthly',
+      searchQuery: '',
+      sortNewest: true,
+      page: 1,
+      pageSize: 20,
+      budgets: {},
+      charts: {},
+      pendingWorkbook: null,
+      pendingHeaders: [],
+      pendingRows: [],
+      columnMap: {}
+    };
+
+    function safeLoad(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeSave(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        // Ignore storage errors inside restricted contexts
+      }
+    }
+
+    function initState() {
+      const savedTxns = safeLoad('ledgerflow_txns_v1', null);
+      const savedMeta = safeLoad('ledgerflow_meta_v1', null);
+      if (Array.isArray(savedTxns) && savedTxns.length > 0) {
+        state.transactions = savedTxns.filter(t => t && typeof t.date === 'string' && isValidIsoDate(t.date));
+        state.sourceMode = savedMeta?.sourceMode || 'custom';
+        state.sourceFileName = savedMeta?.sourceFileName || '';
+      }
+      if (!state.transactions.length) {
+        state.transactions = DEMO_SEED_ROWS.map(r => ({ ...r }));
+        state.sourceMode = 'demo';
+      }
+
+      const savedBudgets = safeLoad('ledgerflow_budgets_v1', null);
+      if (savedBudgets && typeof savedBudgets === 'object' && Object.keys(savedBudgets).length > 0) {
+        state.budgets = savedBudgets;
+      } else {
+        state.budgets = {
+          'Food': 2500,
+          'Grocery': 1200,
+          'Capital Expenditure': 1500,
+          'Travel': 800
+        };
+      }
+    }
+
+    function persistData() {
+      safeSave('ledgerflow_txns_v1', state.transactions);
+      safeSave('ledgerflow_meta_v1', { sourceMode: state.sourceMode, sourceFileName: state.sourceFileName });
+    }
+
+    function persistBudgets() {
+      safeSave('ledgerflow_budgets_v1', state.budgets);
+    }
+
+    // =========================================================================
+    // 3. UTILITIES (Currency, Dates, Parsing, Safety)
+    // =========================================================================
+    const inrFormatter = new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0
+    });
+
+    const inrPreciseFormatter = new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2
+    });
+
+    const numInFormatter = new Intl.NumberFormat('en-IN', {
+      maximumFractionDigits: 0
+    });
+
+    function fmtINR(num, precise = false) {
+      const val = Number(num);
+      const safe = Number.isFinite(val) ? val : 0;
+      return (precise ? inrPreciseFormatter : inrFormatter).format(safe);
+    }
+
+    // PDF-safe currency formatter (jsPDF default Helvetica lacks the ₹ Unicode glyph)
+    function fmtPdfRs(num) {
+      const val = Number(num);
+      const safe = Number.isFinite(val) ? val : 0;
+      const sign = safe < 0 ? '-' : '';
+      return `${sign}Rs. ${numInFormatter.format(Math.abs(Math.round(safe)))}`;
+    }
+
+    function isValidIsoDate(s) {
+      if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+      const [y, m, d] = s.split('-').map(Number);
+      if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.getUTCFullYear() === y && (dt.getUTCMonth() + 1) === m && dt.getUTCDate() === d;
+    }
+
+    function getQuarterFromMonth(monthStr) {
+      const m = parseInt(monthStr, 10);
+      if (!Number.isFinite(m) || m < 1 || m > 12) return 'Q1';
+      return `Q${Math.ceil(m / 3)}`;
+    }
+
+    function getQuarterKey(isoDate) {
+      const [y, m] = isoDate.split('-');
+      return `${y}-${getQuarterFromMonth(m)}`;
+    }
+
+    function fmtQuarterKey(yq) {
+      const [y, q] = yq.split('-');
+      return `${q} ${y}`;
+    }
+
+    function fmtDateDisplay(isoDate) {
+      if (!isValidIsoDate(isoDate)) return isoDate || '—';
+      const [y, m, d] = isoDate.split('-');
+      return `${d}-${m}-${y}`;
+    }
+
+    function fmtMonthKey(ym) {
+      const [y, m] = String(ym || '').split('-');
+      const idx = parseInt(m, 10) - 1;
+      return `${MONTH_NAMES[idx] || m} ${y || ''}`.trim();
+    }
+
+    function cleanHeader(h) {
+      return String(h ?? '')
+        .replace(/\u00a0/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    }
+
+    function parseNumber(val) {
+      if (val === null || val === undefined || val === '') return 0;
+      if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+      const cleaned = String(val).replace(/[₹,\s\u00a0]/g, '').replace(/^rs\.?/i, '').trim();
+      const num = parseFloat(cleaned);
+      return Number.isFinite(num) ? num : 0;
+    }
+
+    function parseExcelDate(val) {
+      if (val === null || val === undefined || val === '') return null;
+      if (typeof val === 'number' && val > 20000 && val < 80000) {
+        const utcDays = Math.floor(val - 25569);
+        const dateObj = new Date(utcDays * 86400 * 1000);
+        const y = dateObj.getUTCFullYear();
+        const m = String(dateObj.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getUTCDate()).padStart(2, '0');
+        const iso = `${y}-${m}-${d}`;
+        return isValidIsoDate(iso) ? iso : null;
+      }
+      if (val instanceof Date && !isNaN(val)) {
+        const y = val.getFullYear();
+        const m = String(val.getMonth() + 1).padStart(2, '0');
+        const d = String(val.getDate()).padStart(2, '0');
+        const iso = `${y}-${m}-${d}`;
+        return isValidIsoDate(iso) ? iso : null;
+      }
+      const s = String(val).replace(/\u00a0/g, ' ').trim();
+      let match = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+      if (match) {
+        const iso = `${match[1]}-${match[2].padStart(2,'0')}-${match[3].padStart(2,'0')}`;
+        return isValidIsoDate(iso) ? iso : null;
+      }
+      match = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/);
+      if (match) {
+        let day = match[1].padStart(2, '0');
+        let month = match[2].padStart(2, '0');
+        let year = match[3].length === 2 ? `20${match[3]}` : match[3];
+        if (parseInt(month, 10) > 12 && parseInt(day, 10) <= 12) {
+          [day, month] = [month, day];
+        }
+        const iso = `${year}-${month}-${day}`;
+        return isValidIsoDate(iso) ? iso : null;
+      }
+      const parsed = new Date(s);
+      if (!isNaN(parsed)) {
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const d = String(parsed.getDate()).padStart(2, '0');
+        const iso = `${y}-${m}-${d}`;
+        return isValidIsoDate(iso) ? iso : null;
+      }
+      return null;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 4. FILTERING & AGGREGATION
+    // =========================================================================
+    function getChronological(txns) {
+      return [...txns].sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    function getFilteredTransactions() {
+      const { year, quarter, month, mode, type } = state.filters;
+      return state.transactions.filter(t => {
+        if (!t || !isValidIsoDate(t.date)) return false;
+        const [y, m] = t.date.split('-');
+        const q = getQuarterFromMonth(m);
+        if (year !== 'ALL' && y !== year) return false;
+        if (quarter !== 'ALL' && q !== quarter) return false;
+        if (month !== 'ALL' && m !== month) return false;
+        if (mode !== 'ALL' && t.mode !== mode) return false;
+        if (type !== 'ALL' && t.type !== type) return false;
+        return true;
+      });
+    }
+
+    function getPeriodKeyAndLabel(isoDate, period) {
+      if (period === 'yearly') {
+        const key = isoDate.slice(0, 4);
+        return { key, label: key };
+      }
+      if (period === 'quarterly') {
+        const key = getQuarterKey(isoDate);
+        return { key, label: fmtQuarterKey(key) };
+      }
+      const key = isoDate.slice(0, 7);
+      return { key, label: fmtMonthKey(key) };
+    }
+
+    function computePeriodSummaries(txns, period = 'monthly') {
+      const sorted = getChronological(txns);
+      const map = new Map();
+      sorted.forEach(t => {
+        const { key, label } = getPeriodKeyAndLabel(t.date, period);
+        if (!map.has(key)) {
+          map.set(key, {
+            key,
+            label,
+            received: 0,
+            paid: 0,
+            count: 0,
+            cashHolding: 0,
+            bankHolding: 0
+          });
+        }
+        const entry = map.get(key);
+        entry.received += Number(t.received) || 0;
+        entry.paid += Number(t.paid) || 0;
+        entry.count += 1;
+        entry.cashHolding = Number(t.cashHolding) || 0;
+        entry.bankHolding = Number(t.bankHolding) || 0;
+      });
+      return Array.from(map.values()).sort((a, b) => a.key.localeCompare(b.key));
+    }
+
+    function computeCategoryTotals(txns) {
+      const map = new Map();
+      txns.forEach(t => {
+        if ((Number(t.paid) || 0) > 0) {
+          const cat = t.type || 'Uncategorized';
+          map.set(cat, (map.get(cat) || 0) + Number(t.paid));
+        }
+      });
+      return Array.from(map.entries())
+        .map(([type, amount]) => ({ type, amount }))
+        .sort((a, b) => b.amount - a.amount);
+    }
+
+    function computeModeTotals(txns) {
+      const map = new Map();
+      txns.forEach(t => {
+        const mode = t.mode || 'Other';
+        if (!map.has(mode)) map.set(mode, { mode, received: 0, paid: 0, count: 0 });
+        const e = map.get(mode);
+        e.received += Number(t.received) || 0;
+        e.paid += Number(t.paid) || 0;
+        e.count += 1;
+      });
+      return Array.from(map.values()).sort((a, b) => (b.paid + b.received) - (a.paid + a.received));
+    }
+
+    function computeInsights(txns, forPdf = false) {
+      const money = forPdf ? fmtPdfRs : fmtINR;
+      if (!txns.length) return ['No transactions match the current filter range.'];
+
+      const totalRec = txns.reduce((s, t) => s + (Number(t.received) || 0), 0);
+      const totalPaid = txns.reduce((s, t) => s + (Number(t.paid) || 0), 0);
+      const net = totalRec - totalPaid;
+      const monthly = computePeriodSummaries(txns, 'monthly');
+      const cats = computeCategoryTotals(txns);
+      const modes = computeModeTotals(txns);
+      const insights = [];
+
+      if (totalRec > 0) {
+        const rate = ((net / totalRec) * 100).toFixed(1);
+        const health = net >= totalRec * 0.3 ? 'healthy surplus' : (net >= 0 ? 'moderate surplus' : 'deficit');
+        insights.push(`Overall cash flow shows a ${health} of ${money(net)} (${rate}% savings rate).`);
+      } else {
+        insights.push(`Total outflows are ${money(totalPaid)} with no inflows recorded in this filtered range.`);
+      }
+
+      if (cats.length > 0 && totalPaid > 0) {
+        const top = cats[0];
+        const share = ((top.amount / totalPaid) * 100).toFixed(1);
+        insights.push(`Top spending category is ${top.type} at ${money(top.amount)} (${share}% of all Paid transactions).`);
+      }
+
+      if (monthly.length > 1) {
+        const highestSpend = [...monthly].sort((a, b) => b.paid - a.paid)[0];
+        const lowestSpend = [...monthly].sort((a, b) => a.paid - b.paid)[0];
+        insights.push(`Highest spending month was ${highestSpend.label} (${money(highestSpend.paid)}); lowest was ${lowestSpend.label} (${money(lowestSpend.paid)}).`);
+
+        const last = monthly[monthly.length - 1];
+        const prev = monthly[monthly.length - 2];
+        if (prev.paid > 0) {
+          const pct = ((last.paid - prev.paid) / prev.paid) * 100;
+          const dir = pct >= 0 ? 'up' : 'down';
+          insights.push(`Spending in ${last.label} moved ${dir} by ${Math.abs(pct).toFixed(1)}% compared to ${prev.label}.`);
+        }
+      }
+
+      if (modes.length > 0 && totalPaid > 0) {
+        const cashMode = modes.find(m => m.mode.toLowerCase() === 'cash');
+        const cashPaid = cashMode ? cashMode.paid : 0;
+        const digitalPaid = totalPaid - cashPaid;
+        const digitalPct = ((digitalPaid / totalPaid) * 100).toFixed(1);
+        insights.push(`Digital payments (UPI/Bank/Card) account for ${digitalPct}% of spending (${money(digitalPaid)}) vs ${money(cashPaid)} in Cash.`);
+      }
+
+      return insights;
+    }
+
+    function getFilterDescription() {
+      const parts = [];
+      if (state.filters.year !== 'ALL') parts.push(`Year: ${state.filters.year}`);
+      if (state.filters.quarter !== 'ALL') parts.push(`Quarter: ${state.filters.quarter}`);
+      if (state.filters.month !== 'ALL') parts.push(`Month: ${FULL_MONTH_NAMES[parseInt(state.filters.month, 10) - 1] || state.filters.month}`);
+      if (state.filters.mode !== 'ALL') parts.push(`Mode: ${state.filters.mode}`);
+      if (state.filters.type !== 'ALL') parts.push(`Type: ${state.filters.type}`);
+      return parts.length ? parts.join(' | ') : 'All Transactions (No Filters)';
+    }
+
+    // =========================================================================
+    // 5. RENDERING ENGINE
+    // =========================================================================
+    function renderAll() {
+      populateFilterDropdowns();
+      updateSourceBanner();
+      const filtered = getFilteredTransactions();
+
+      document.getElementById('nav-txn-count').textContent = state.transactions.length;
+      document.getElementById('filter-status-text').textContent = `${filtered.length} transaction${filtered.length === 1 ? '' : 's'}`;
+
+      renderKPIs(filtered);
+
+      if (state.activeTab === 'overview') renderOverviewCharts(filtered);
+      if (state.activeTab === 'analytics') renderAnalyticsView(filtered);
+      if (state.activeTab === 'summaries') renderSummaries(filtered);
+      if (state.activeTab === 'budget') renderBudgetView(filtered);
+      if (state.activeTab === 'transactions') renderTransactionsTable(filtered);
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function updateSourceBanner() {
+      const textEl = document.getElementById('source-banner-text');
+      const onlyUserBtn = document.getElementById('btn-only-user-sample');
+      const resetDemoBtn = document.getElementById('btn-reset-demo');
+
+      if (state.sourceMode === 'demo') {
+        textEl.innerHTML = 'Showing sample ledger (includes your 4 rows from 14-08-2025). Upload your <strong>.xlsx / .xls / .csv</strong> spreadsheet to analyze your real data — everything runs locally in your browser.';
+        onlyUserBtn.classList.remove('hidden');
+        resetDemoBtn.classList.add('hidden');
+      } else if (state.sourceMode === 'user4') {
+        textEl.innerHTML = 'Showing only your <strong>4 example rows</strong> from 14-08-2025. Upload your full spreadsheet or click <em>Restore demo</em> to preview multi-month charts.';
+        onlyUserBtn.classList.add('hidden');
+        resetDemoBtn.classList.remove('hidden');
+      } else if (state.sourceMode === 'uploaded') {
+        textEl.innerHTML = `Loaded <strong>${state.transactions.length} transactions</strong> from <strong>${escapeHtml(state.sourceFileName || 'your spreadsheet')}</strong>.`;
+        onlyUserBtn.classList.add('hidden');
+        resetDemoBtn.classList.remove('hidden');
+      } else {
+        textEl.innerHTML = `Tracking <strong>${state.transactions.length} transaction${state.transactions.length === 1 ? '' : 's'}</strong> in your browser.`;
+        onlyUserBtn.classList.remove('hidden');
+        resetDemoBtn.classList.remove('hidden');
+      }
+    }
+
+    function populateFilterDropdowns() {
+      const years = [...new Set(state.transactions.map(t => t.date?.slice(0, 4)).filter(Boolean))].sort();
+      const modes = [...new Set(state.transactions.map(t => t.mode).filter(Boolean))].sort();
+      const types = [...new Set(state.transactions.map(t => t.type).filter(Boolean))].sort();
+
+      syncSelectOptions('filter-year', years, state.filters.year, 'All Years');
+      syncSelectOptions('filter-mode', modes, state.filters.mode, 'All Modes');
+      syncSelectOptions('filter-type', types, state.filters.type, 'All Types');
+      document.getElementById('filter-quarter').value = state.filters.quarter;
+      document.getElementById('filter-month').value = state.filters.month;
+
+      const datalist = document.getElementById('type-suggestions');
+      datalist.innerHTML = types.map(t => `<option value="${escapeHtml(t)}"></option>`).join('');
+    }
+
+    function syncSelectOptions(id, values, currentVal, allLabel) {
+      const sel = document.getElementById(id);
+      const nextHtml = `<option value="ALL">${allLabel}</option>` + values.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+      if (sel.innerHTML !== nextHtml) sel.innerHTML = nextHtml;
+      if (currentVal !== 'ALL' && !values.includes(currentVal)) {
+        state.filters[id.replace('filter-', '')] = 'ALL';
+        sel.value = 'ALL';
+      } else {
+        sel.value = currentVal;
+      }
+    }
+
+    function renderKPIs(txns) {
+      let totalRec = 0, totalPaid = 0, recCount = 0, paidCount = 0;
+      txns.forEach(t => {
+        totalRec += Number(t.received) || 0;
+        totalPaid += Number(t.paid) || 0;
+        if ((Number(t.received) || 0) > 0) recCount++;
+        if ((Number(t.paid) || 0) > 0) paidCount++;
+      });
+
+      const net = totalRec - totalPaid;
+      const savingsRate = totalRec > 0 ? ((net / totalRec) * 100) : 0;
+
+      const sorted = getChronological(txns);
+      const latest = sorted.length > 0 ? sorted[sorted.length - 1] : null;
+      const cashHolding = latest ? (Number(latest.cashHolding) || 0) : 0;
+      const bankHolding = latest ? (Number(latest.bankHolding) || 0) : 0;
+
+      document.getElementById('kpi-received').textContent = fmtINR(totalRec);
+      document.getElementById('kpi-received-sub').textContent = `${recCount} inflow entr${recCount === 1 ? 'y' : 'ies'}`;
+
+      document.getElementById('kpi-paid').textContent = fmtINR(totalPaid);
+      document.getElementById('kpi-paid-sub').textContent = `${paidCount} outflow entr${paidCount === 1 ? 'y' : 'ies'}`;
+
+      const netEl = document.getElementById('kpi-net');
+      netEl.textContent = (net >= 0 ? '+' : '') + fmtINR(net);
+      netEl.className = `text-xl sm:text-2xl font-bold tabular-nums ${net >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+      document.getElementById('kpi-net-sub').textContent = totalRec > 0 ? `Savings rate: ${savingsRate.toFixed(1)}%` : 'No inflows in range';
+
+      document.getElementById('kpi-cash').textContent = fmtINR(cashHolding);
+      document.getElementById('kpi-cash-sub').textContent = latest ? `As of ${fmtDateDisplay(latest.date)}` : 'No entries';
+
+      document.getElementById('kpi-bank').textContent = fmtINR(bankHolding);
+      document.getElementById('kpi-total-holding').textContent = `Total: ${fmtINR(cashHolding + bankHolding)}`;
+    }
+
+    function destroyChart(key) {
+      if (state.charts[key]) {
+        state.charts[key].destroy();
+        delete state.charts[key];
+      }
+    }
+
+    function renderOverviewCharts(txns) {
+      if (typeof Chart === 'undefined') return;
+      const periodData = computePeriodSummaries(txns, state.trendPeriod);
+      destroyChart('trend');
+      const trendCtx = document.getElementById('chart-trend').getContext('2d');
+      const isLine = state.trendStyle === 'line';
+      state.charts.trend = new Chart(trendCtx, {
+        type: isLine ? 'line' : 'bar',
+        data: {
+          labels: periodData.map(p => p.label),
+          datasets: [
+            {
+              label: 'Received',
+              data: periodData.map(p => p.received),
+              backgroundColor: isLine ? 'rgba(16, 185, 129, 0.14)' : '#10b981',
+              borderColor: '#10b981',
+              borderWidth: isLine ? 2.5 : 0,
+              borderRadius: isLine ? 0 : 6,
+              tension: 0.3,
+              fill: isLine
+            },
+            {
+              label: 'Paid',
+              data: periodData.map(p => p.paid),
+              backgroundColor: isLine ? 'rgba(244, 63, 94, 0.12)' : '#f43f5e',
+              borderColor: '#f43f5e',
+              borderWidth: isLine ? 2.5 : 0,
+              borderRadius: isLine ? 0 : 6,
+              tension: 0.3,
+              fill: isLine
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } },
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtINR(ctx.parsed.y)}` } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 }, callback: v => fmtINR(v) } }
+          }
+        }
+      });
+
+      const cats = computeCategoryTotals(txns);
+      const totalPaid = cats.reduce((s, c) => s + c.amount, 0);
+      destroyChart('category');
+      const catCtx = document.getElementById('chart-category').getContext('2d');
+      state.charts.category = new Chart(catCtx, {
+        type: 'doughnut',
+        data: {
+          labels: cats.length ? cats.map(c => c.type) : ['No spending'],
+          datasets: [{
+            data: cats.length ? cats.map(c => c.amount) : [1],
+            backgroundColor: cats.length ? cats.map((_, i) => CHART_COLORS[i % CHART_COLORS.length]) : ['#e2e8f0'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '66%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => cats.length && totalPaid > 0
+                  ? `${ctx.label}: ${fmtINR(ctx.parsed)} (${((ctx.parsed / totalPaid) * 100).toFixed(1)}%)`
+                  : 'No Paid transactions'
+              }
+            }
+          }
+        }
+      });
+
+      const legendEl = document.getElementById('category-legend');
+      if (!cats.length) {
+        legendEl.innerHTML = '<p class="text-slate-400 text-center py-2">No Paid transactions in selected filter.</p>';
+      } else {
+        legendEl.innerHTML = cats.map((c, i) => {
+          const pct = totalPaid > 0 ? ((c.amount / totalPaid) * 100).toFixed(1) : '0.0';
+          const color = CHART_COLORS[i % CHART_COLORS.length];
+          return `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${color}"></span>
+                <span class="truncate text-slate-700">${escapeHtml(c.type)}</span>
+              </div>
+              <span class="tabular-nums text-slate-900 font-medium shrink-0">${fmtINR(c.amount)} <span class="text-slate-400 font-normal">(${pct}%)</span></span>
+            </div>`;
+        }).join('');
+      }
+
+      destroyChart('holdings');
+      const holdCtx = document.getElementById('chart-holdings').getContext('2d');
+      state.charts.holdings = new Chart(holdCtx, {
+        type: 'line',
+        data: {
+          labels: periodData.map(p => p.label),
+          datasets: [
+            {
+              label: 'Bank Holding',
+              data: periodData.map(p => p.bankHolding),
+              borderColor: '#0ea5e9',
+              backgroundColor: 'rgba(14, 165, 233, 0.1)',
+              borderWidth: 2.5,
+              tension: 0.3,
+              fill: true
+            },
+            {
+              label: 'Cash Holding',
+              data: periodData.map(p => p.cashHolding),
+              borderColor: '#f59e0b',
+              backgroundColor: 'rgba(245, 158, 11, 0.1)',
+              borderWidth: 2.5,
+              tension: 0.3,
+              fill: true
+            },
+            {
+              label: 'Total Holding',
+              data: periodData.map(p => p.cashHolding + p.bankHolding),
+              borderColor: '#4f46e5',
+              borderWidth: 2,
+              borderDash: [5, 4],
+              tension: 0.3,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } },
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtINR(ctx.parsed.y)}` } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 }, callback: v => fmtINR(v) } }
+          }
+        }
+      });
+
+      const modes = computeModeTotals(txns);
+      const modeEl = document.getElementById('mode-breakdown');
+      const maxMode = Math.max(1, ...modes.map(m => Math.max(m.paid, m.received)));
+      if (!modes.length) {
+        modeEl.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">No data for selected filters.</p>';
+      } else {
+        modeEl.innerHTML = modes.map(m => {
+          const paidPct = Math.round((m.paid / maxMode) * 100);
+          const recPct = Math.round((m.received / maxMode) * 100);
+          return `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="font-semibold text-slate-800">${escapeHtml(m.mode)}</span>
+                <span class="text-slate-500 tabular-nums">${m.count} txn${m.count === 1 ? '' : 's'}</span>
+              </div>
+              <div class="space-y-1.5 text-[11px]">
+                <div>
+                  <div class="flex justify-between mb-0.5"><span class="text-emerald-700">Received</span><span class="font-medium tabular-nums">${fmtINR(m.received)}</span></div>
+                  <div class="h-1.5 bg-slate-200 rounded-full overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:${recPct}%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-0.5"><span class="text-rose-700">Paid</span><span class="font-medium tabular-nums">${fmtINR(m.paid)}</span></div>
+                  <div class="h-1.5 bg-slate-200 rounded-full overflow-hidden"><div class="h-full bg-rose-500 rounded-full" style="width:${paidPct}%"></div></div>
+                </div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+    }
+
+    function renderAnalyticsView(txns) {
+      const totalRec = txns.reduce((s, t) => s + (Number(t.received) || 0), 0);
+      const totalPaid = txns.reduce((s, t) => s + (Number(t.paid) || 0), 0);
+      const monthly = computePeriodSummaries(txns, 'monthly');
+      const monthCount = Math.max(1, monthly.length);
+      const cats = computeCategoryTotals(txns);
+
+      // Day span
+      let daySpan = 1;
+      if (txns.length > 0) {
+        const sorted = getChronological(txns);
+        const d1 = new Date(sorted[0].date + 'T00:00:00Z');
+        const d2 = new Date(sorted[sorted.length - 1].date + 'T00:00:00Z');
+        daySpan = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
+      }
+
+      const paidTxns = txns.filter(t => (Number(t.paid) || 0) > 0).sort((a, b) => b.paid - a.paid);
+      const maxExp = paidTxns[0] || null;
+      const topCat = cats[0] || null;
+      const burnRatio = totalRec > 0 ? (totalPaid / totalRec) * 100 : 0;
+
+      document.getElementById('an-avg-income').textContent = fmtINR(monthly.length ? totalRec / monthCount : 0);
+      document.getElementById('an-avg-income-sub').textContent = `Across ${monthly.length} month${monthly.length === 1 ? '' : 's'}`;
+      document.getElementById('an-avg-spend').textContent = fmtINR(monthly.length ? totalPaid / monthCount : 0);
+      document.getElementById('an-avg-spend-sub').textContent = `Across ${monthly.length} month${monthly.length === 1 ? '' : 's'}`;
+      document.getElementById('an-avg-daily').textContent = fmtINR(txns.length ? totalPaid / daySpan : 0);
+      document.getElementById('an-avg-daily-sub').textContent = `${daySpan} day${daySpan === 1 ? '' : 's'} span`;
+      document.getElementById('an-burn-ratio').textContent = totalRec > 0 ? `${burnRatio.toFixed(1)}%` : '—';
+      document.getElementById('an-max-expense').textContent = maxExp ? fmtINR(maxExp.paid) : '₹0';
+      document.getElementById('an-max-expense-sub').textContent = maxExp ? `${maxExp.description || maxExp.type} (${fmtDateDisplay(maxExp.date)})` : '—';
+      document.getElementById('an-top-cat').textContent = topCat ? topCat.type : '—';
+      document.getElementById('an-top-cat-sub').textContent = topCat && totalPaid > 0 ? `${((topCat.amount / totalPaid) * 100).toFixed(1)}% of total paid` : '0% of total paid';
+
+      // Insights bullets
+      const insights = computeInsights(txns, false);
+      document.getElementById('smart-insights-list').innerHTML = insights.map(text => `
+        <li class="flex items-start gap-2 bg-white/80 border border-indigo-100/80 rounded-lg px-3 py-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0"></span>
+          <span>${escapeHtml(text)}</span>
+        </li>`).join('');
+
+      if (typeof Chart !== 'undefined') {
+        // 1. Cumulative Net Cash Flow
+        let running = 0;
+        const cumData = monthly.map(m => { running += (m.received - m.paid); return running; });
+        destroyChart('cumulative');
+        state.charts.cumulative = new Chart(document.getElementById('chart-cumulative').getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: monthly.map(m => m.label),
+            datasets: [{
+              label: 'Cumulative Net Surplus',
+              data: cumData,
+              borderColor: '#4f46e5',
+              backgroundColor: 'rgba(79, 70, 229, 0.12)',
+              borderWidth: 2.5,
+              tension: 0.3,
+              fill: true
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: ctx => `Cumulative Net: ${fmtINR(ctx.parsed.y)}` } }
+            },
+            scales: {
+              x: { grid: { display: false } },
+              y: { grid: { color: '#f1f5f9' }, ticks: { callback: v => fmtINR(v) } }
+            }
+          }
+        });
+
+        // 2. Weekday Spending Pattern
+        const daySums = [0, 0, 0, 0, 0, 0, 0];
+        txns.forEach(t => {
+          if ((Number(t.paid) || 0) > 0 && isValidIsoDate(t.date)) {
+            const [y, m, d] = t.date.split('-').map(Number);
+            const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+            daySums[dow] += Number(t.paid);
+          }
+        });
+        destroyChart('weekday');
+        state.charts.weekday = new Chart(document.getElementById('chart-weekday').getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: WEEKDAY_ORDER.map(i => WEEKDAY_NAMES[i]),
+            datasets: [{
+              label: 'Paid',
+              data: WEEKDAY_ORDER.map(i => daySums[i]),
+              backgroundColor: '#0ea5e9',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: ctx => `Total Paid: ${fmtINR(ctx.parsed.y)}` } }
+            },
+            scales: {
+              x: { grid: { display: false } },
+              y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { callback: v => fmtINR(v) } }
+            }
+          }
+        });
+
+        // 3. Category Mix Stacked Bar Chart
+        const stackPeriods = computePeriodSummaries(txns, state.stackPeriod);
+        const topCatNames = cats.slice(0, 6).map(c => c.type);
+        const stackData = {};
+        topCatNames.forEach(name => {
+          stackData[name] = stackPeriods.map(() => 0);
+        });
+        const idxByKey = {};
+        stackPeriods.forEach((p, idx) => { idxByKey[p.key] = idx; });
+
+        txns.forEach(t => {
+          if ((Number(t.paid) || 0) > 0 && topCatNames.includes(t.type)) {
+            const { key } = getPeriodKeyAndLabel(t.date, state.stackPeriod);
+            const pIdx = idxByKey[key];
+            if (pIdx !== undefined) stackData[t.type][pIdx] += Number(t.paid);
+          }
+        });
+
+        destroyChart('stackedCat');
+        state.charts.stackedCat = new Chart(document.getElementById('chart-stacked-cat').getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: stackPeriods.map(p => p.label),
+            datasets: topCatNames.map((name, i) => ({
+              label: name,
+              data: stackData[name],
+              backgroundColor: CHART_COLORS[i % CHART_COLORS.length],
+              borderRadius: 3
+            }))
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top', labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } },
+              tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtINR(ctx.parsed.y)}` } }
+            },
+            scales: {
+              x: { stacked: true, grid: { display: false } },
+              y: { stacked: true, beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { callback: v => fmtINR(v) } }
+            }
+          }
+        });
+      }
+
+      // 4. Top 5 Largest Expenses
+      const top5 = paidTxns.slice(0, 5);
+      const topEl = document.getElementById('top-expenses-list');
+      if (!top5.length) {
+        topEl.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">No Paid transactions found.</p>';
+      } else {
+        topEl.innerHTML = top5.map((t, i) => {
+          const share = totalPaid > 0 ? ((t.paid / totalPaid) * 100).toFixed(1) : '0.0';
+          return `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3">
+              <div class="flex items-start gap-2.5 min-w-0">
+                <span class="w-6 h-6 rounded-full bg-rose-100 text-rose-700 text-[11px] font-bold flex items-center justify-center shrink-0">${i + 1}</span>
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(t.description || t.type)}</p>
+                  <p class="text-[11px] text-slate-500">${escapeHtml(t.type)} • ${escapeHtml(t.mode)} • ${fmtDateDisplay(t.date)}</p>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-xs font-bold text-rose-600 tabular-nums">${fmtINR(t.paid)}</p>
+                <p class="text-[10px] text-slate-400 tabular-nums">${share}%</p>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      // 5. Period-over-Period Growth Table
+      const gRows = computePeriodSummaries(txns, state.growthPeriod);
+      const gBody = document.getElementById('growth-tbody');
+      if (!gRows.length) {
+        gBody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">No data available for growth comparison.</td></tr>';
+      } else {
+        gBody.innerHTML = gRows.map((r, i) => {
+          const prev = i > 0 ? gRows[i - 1] : null;
+          const net = r.received - r.paid;
+          const recBadge = formatGrowthBadge(r.received, prev ? prev.received : null, true);
+          const paidBadge = formatGrowthBadge(r.paid, prev ? prev.paid : null, false);
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 font-semibold text-slate-800 whitespace-nowrap">${r.label}</td>
+              <td class="py-2.5 px-3 text-right tabular-nums text-emerald-700">${fmtINR(r.received)}</td>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap">${recBadge}</td>
+              <td class="py-2.5 px-3 text-right tabular-nums text-rose-700">${fmtINR(r.paid)}</td>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap">${paidBadge}</td>
+              <td class="py-2.5 px-3 text-right tabular-nums font-semibold ${net >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${net >= 0 ? '+' : ''}${fmtINR(net)}</td>
+            </tr>`;
+        }).join('');
+      }
+    }
+
+    function formatGrowthBadge(curr, prev, higherIsGood) {
+      if (prev === null) return '<span class="text-slate-300 text-[11px]">Baseline</span>';
+      if (prev === 0) return curr > 0 ? '<span class="text-[11px] font-medium text-indigo-600">New</span>' : '<span class="text-slate-300 text-[11px]">0%</span>';
+      const pct = ((curr - prev) / prev) * 100;
+      if (Math.abs(pct) < 0.1) return '<span class="text-slate-500 text-[11px]">0.0%</span>';
+      const isGood = higherIsGood ? pct >= 0 : pct <= 0;
+      const cls = isGood ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700';
+      const arrow = pct >= 0 ? '↑' : '↓';
+      return `<span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${cls}">${arrow} ${Math.abs(pct).toFixed(1)}%</span>`;
+    }
+
+    function renderSummaries(txns) {
+      const thead = document.getElementById('summary-thead');
+      const tbody = document.getElementById('summary-tbody');
+      const tfoot = document.getElementById('summary-tfoot');
+
+      if (state.summaryMode === 'matrix') {
+        const months = [...new Set(txns.map(t => t.date.slice(0, 7)))].sort();
+        const types = [...new Set(txns.filter(t => t.paid > 0).map(t => t.type))].sort();
+        const matrix = {};
+        types.forEach(tp => { matrix[tp] = {}; });
+        txns.forEach(t => {
+          if (t.paid > 0) {
+            const mk = t.date.slice(0, 7);
+            matrix[t.type][mk] = (matrix[t.type][mk] || 0) + t.paid;
+          }
+        });
+
+        thead.innerHTML = `<tr>
+          <th class="py-2.5 px-3 font-semibold">Type Of Transaction</th>
+          ${months.map(m => `<th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">${fmtMonthKey(m)}</th>`).join('')}
+          <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Total Paid</th>
+        </tr>`;
+
+        if (!types.length) {
+          tbody.innerHTML = `<tr><td colspan="${months.length + 2}" class="py-8 text-center text-slate-400">No Paid transactions found.</td></tr>`;
+          tfoot.innerHTML = '';
+        } else {
+          tbody.innerHTML = types.map(tp => {
+            let rowSum = 0;
+            const cells = months.map(m => {
+              const v = matrix[tp][m] || 0;
+              rowSum += v;
+              return `<td class="py-2.5 px-3 text-right tabular-nums ${v > 0 ? 'text-slate-800' : 'text-slate-300'}">${v > 0 ? fmtINR(v) : '—'}</td>`;
+            }).join('');
+            return `<tr class="hover:bg-slate-50"><td class="py-2.5 px-3 font-medium text-slate-900 whitespace-nowrap">${escapeHtml(tp)}</td>${cells}<td class="py-2.5 px-3 text-right font-semibold tabular-nums">${fmtINR(rowSum)}</td></tr>`;
+          }).join('');
+
+          let grand = 0;
+          const colTotals = months.map(m => {
+            const s = types.reduce((acc, tp) => acc + (matrix[tp][m] || 0), 0);
+            grand += s;
+            return `<td class="py-2.5 px-3 text-right tabular-nums">${fmtINR(s)}</td>`;
+          }).join('');
+          tfoot.innerHTML = `<tr><td class="py-2.5 px-3">Total Paid</td>${colTotals}<td class="py-2.5 px-3 text-right tabular-nums">${fmtINR(grand)}</td></tr>`;
+        }
+      } else {
+        const rows = computePeriodSummaries(txns, state.summaryMode);
+        const colTitle = state.summaryMode === 'yearly' ? 'Year' : (state.summaryMode === 'quarterly' ? 'Quarter' : 'Month');
+        thead.innerHTML = `<tr>
+          <th class="py-2.5 px-3 font-semibold">${colTitle}</th>
+          <th class="py-2.5 px-3 font-semibold text-right">Txns</th>
+          <th class="py-2.5 px-3 font-semibold text-right">Received</th>
+          <th class="py-2.5 px-3 font-semibold text-right">Paid</th>
+          <th class="py-2.5 px-3 font-semibold text-right">Net Flow</th>
+          <th class="py-2.5 px-3 font-semibold text-right">Savings %</th>
+          <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">End Cash</th>
+          <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">End Bank</th>
+        </tr>`;
+
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">No transactions match your current filters.</td></tr>`;
+          tfoot.innerHTML = '';
+        } else {
+          let totRec = 0, totPaid = 0, totCnt = 0;
+          tbody.innerHTML = rows.map(r => {
+            const net = r.received - r.paid;
+            const rate = r.received > 0 ? ((net / r.received) * 100).toFixed(1) + '%' : '—';
+            totRec += r.received; totPaid += r.paid; totCnt += r.count;
+            return `
+              <tr class="hover:bg-indigo-50/60 cursor-pointer transition" data-drill-key="${r.key}" data-drill-mode="${state.summaryMode}">
+                <td class="py-2.5 px-3 font-semibold text-indigo-700 whitespace-nowrap">${r.label}</td>
+                <td class="py-2.5 px-3 text-right tabular-nums text-slate-600">${r.count}</td>
+                <td class="py-2.5 px-3 text-right tabular-nums text-emerald-700 font-medium">${fmtINR(r.received)}</td>
+                <td class="py-2.5 px-3 text-right tabular-nums text-rose-700 font-medium">${fmtINR(r.paid)}</td>
+                <td class="py-2.5 px-3 text-right tabular-nums font-semibold ${net >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${net >= 0 ? '+' : ''}${fmtINR(net)}</td>
+                <td class="py-2.5 px-3 text-right tabular-nums text-slate-600">${rate}</td>
+                <td class="py-2.5 px-3 text-right tabular-nums text-slate-700">${fmtINR(r.cashHolding)}</td>
+                <td class="py-2.5 px-3 text-right tabular-nums text-slate-700">${fmtINR(r.bankHolding)}</td>
+              </tr>`;
+          }).join('');
+
+          const totNet = totRec - totPaid;
+          const last = rows[rows.length - 1];
+          tfoot.innerHTML = `<tr>
+            <td class="py-2.5 px-3">Total</td>
+            <td class="py-2.5 px-3 text-right tabular-nums">${totCnt}</td>
+            <td class="py-2.5 px-3 text-right tabular-nums text-emerald-700">${fmtINR(totRec)}</td>
+            <td class="py-2.5 px-3 text-right tabular-nums text-rose-700">${fmtINR(totPaid)}</td>
+            <td class="py-2.5 px-3 text-right tabular-nums ${totNet >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${totNet >= 0 ? '+' : ''}${fmtINR(totNet)}</td>
+            <td class="py-2.5 px-3 text-right tabular-nums">${totRec > 0 ? ((totNet / totRec) * 100).toFixed(1) + '%' : '—'}</td>
+            <td class="py-2.5 px-3 text-right tabular-nums">${fmtINR(last.cashHolding)}</td>
+            <td class="py-2.5 px-3 text-right tabular-nums">${fmtINR(last.bankHolding)}</td>
+          </tr>`;
+
+          tbody.querySelectorAll('tr[data-drill-key]').forEach(tr => {
+            tr.addEventListener('click', () => {
+              const key = tr.dataset.drillKey;
+              const mode = tr.dataset.drillMode;
+              if (mode === 'yearly') {
+                state.filters.year = key;
+                state.filters.quarter = 'ALL';
+                state.filters.month = 'ALL';
+              } else if (mode === 'quarterly') {
+                const [y, q] = key.split('-');
+                state.filters.year = y;
+                state.filters.quarter = q;
+                state.filters.month = 'ALL';
+              } else {
+                const [y, m] = key.split('-');
+                state.filters.year = y;
+                state.filters.quarter = 'ALL';
+                state.filters.month = m;
+              }
+              state.activeTab = 'overview';
+              updateTabUI();
+              renderAll();
+              showToast(`Filtered dashboard to ${tr.cells[0].textContent}`, 'info');
+            });
+          });
+        }
+      }
+
+      if (typeof Chart !== 'undefined') {
+        const netMode = state.summaryMode === 'matrix' ? 'monthly' : state.summaryMode;
+        const netRows = computePeriodSummaries(txns, netMode);
+        destroyChart('netFlow');
+        const nfCtx = document.getElementById('chart-net-flow').getContext('2d');
+        state.charts.netFlow = new Chart(nfCtx, {
+          type: 'bar',
+          data: {
+            labels: netRows.map(r => r.label),
+            datasets: [{
+              label: 'Net Cash Flow',
+              data: netRows.map(r => r.received - r.paid),
+              backgroundColor: netRows.map(r => (r.received - r.paid) >= 0 ? '#10b981' : '#f43f5e'),
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: ctx => `Net: ${fmtINR(ctx.parsed.y)}` } }
+            },
+            scales: {
+              x: { grid: { display: false } },
+              y: { grid: { color: '#f1f5f9' }, ticks: { callback: v => fmtINR(v) } }
+            }
+          }
+        });
+      }
+    }
+
+    function renderBudgetView(txns) {
+      const distinctMonths = new Set(txns.map(t => t.date.slice(0, 7)));
+      const monthCount = Math.max(1, distinctMonths.size);
+      const isSingleMonth = state.filters.month !== 'ALL' && distinctMonths.size <= 1;
+
+      document.getElementById('budget-context-label').textContent = isSingleMonth
+        ? `Comparing actual spend for ${FULL_MONTH_NAMES[parseInt(state.filters.month, 10) - 1] || state.filters.month} ${state.filters.year === 'ALL' ? '' : state.filters.year} against your monthly limits`
+        : `Comparing average monthly spend across ${monthCount} active month${monthCount === 1 ? '' : 's'} against your monthly limits`;
+      document.getElementById('budget-spent-title').textContent = isSingleMonth ? 'Actual Spent' : 'Avg Monthly Spend';
+
+      const paidByCat = {};
+      txns.forEach(t => {
+        if (t.paid > 0) paidByCat[t.type] = (paidByCat[t.type] || 0) + t.paid;
+      });
+
+      const allCats = [...new Set([...Object.keys(paidByCat), ...Object.keys(state.budgets)])].sort();
+      let totalLimit = 0, totalSpent = 0;
+
+      const listEl = document.getElementById('budget-list');
+      if (!allCats.length) {
+        listEl.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">No spending categories found yet. Add a transaction or click Add Type.</p>';
+      } else {
+        listEl.innerHTML = allCats.map(cat => {
+          const limit = Number(state.budgets[cat]) || 0;
+          const actualMonthly = (paidByCat[cat] || 0) / monthCount;
+          totalLimit += limit;
+          totalSpent += actualMonthly;
+
+          const pct = limit > 0 ? (actualMonthly / limit) * 100 : (actualMonthly > 0 ? 100 : 0);
+          const barWidth = Math.min(100, pct);
+          const remaining = limit - actualMonthly;
+          const barColor = pct > 100 ? 'bg-rose-500' : (pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500');
+          const statusText = limit === 0
+            ? '<span class="text-slate-400">No limit set</span>'
+            : (remaining >= 0
+                ? `<span class="text-emerald-700 font-medium">${fmtINR(remaining)} left</span>`
+                : `<span class="text-rose-600 font-semibold">${fmtINR(Math.abs(remaining))} over</span>`);
+
+          return `
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="text-xs sm:text-sm font-semibold text-slate-800">${escapeHtml(cat)}</span>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-slate-500">Limit ₹</span>
+                  <input type="number" min="0" step="50" data-budget-cat="${escapeHtml(cat)}" value="${limit}"
+                    class="budget-input w-24 px-2 py-1 text-xs text-right font-semibold bg-white border border-slate-200 rounded-md tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+                </div>
+              </div>
+              <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mb-1.5">
+                <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width:${barWidth}%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-600 tabular-nums">Spent: <strong>${fmtINR(actualMonthly)}</strong>${limit > 0 ? ` (${pct.toFixed(0)}%)` : ''}</span>
+                ${statusText}
+              </div>
+            </div>`;
+        }).join('');
+
+        listEl.querySelectorAll('.budget-input').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const cat = inp.dataset.budgetCat;
+            state.budgets[cat] = Math.max(0, parseFloat(inp.value) || 0);
+            persistBudgets();
+            renderBudgetView(getFilteredTransactions());
+          });
+        });
+      }
+
+      const totalRem = totalLimit - totalSpent;
+      const totalPct = totalLimit > 0 ? (totalSpent / totalLimit) * 100 : 0;
+
+      document.getElementById('budget-total-limit').textContent = fmtINR(totalLimit);
+      document.getElementById('budget-total-spent').textContent = fmtINR(totalSpent);
+      const remEl = document.getElementById('budget-total-remaining');
+      remEl.textContent = (totalRem >= 0 ? '' : '-') + fmtINR(Math.abs(totalRem));
+      remEl.className = `text-xl font-bold tabular-nums mt-0.5 ${totalRem >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+      document.getElementById('budget-total-pct').textContent = `${totalPct.toFixed(1)}%`;
+
+      const barEl = document.getElementById('budget-total-bar');
+      barEl.style.width = `${Math.min(100, totalPct)}%`;
+      barEl.className = `h-full rounded-full transition-all duration-300 ${totalPct > 100 ? 'bg-rose-500' : (totalPct >= 80 ? 'bg-amber-500' : 'bg-emerald-500')}`;
+
+      if (typeof Chart !== 'undefined') {
+        destroyChart('budget');
+        const bCtx = document.getElementById('chart-budget').getContext('2d');
+        state.charts.budget = new Chart(bCtx, {
+          type: 'bar',
+          data: {
+            labels: allCats,
+            datasets: [
+              {
+                label: 'Budget Limit',
+                data: allCats.map(c => Number(state.budgets[c]) || 0),
+                backgroundColor: '#cbd5e1',
+                borderRadius: 5
+              },
+              {
+                label: isSingleMonth ? 'Actual Spend' : 'Avg Monthly Spend',
+                data: allCats.map(c => (paidByCat[c] || 0) / monthCount),
+                backgroundColor: allCats.map(c => {
+                  const lim = Number(state.budgets[c]) || 0;
+                  const act = (paidByCat[c] || 0) / monthCount;
+                  return lim > 0 && act > lim ? '#f43f5e' : '#4f46e5';
+                }),
+                borderRadius: 5
+              }
+            ]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top', labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } },
+              tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtINR(ctx.parsed.x)}` } }
+            },
+            scales: {
+              x: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { callback: v => fmtINR(v) } },
+              y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+            }
+          }
+        });
+      }
+    }
+
+    function renderTransactionsTable(txns) {
+      const q = state.searchQuery.trim().toLowerCase();
+      let list = txns;
+      if (q) {
+        list = txns.filter(t =>
+          (t.description || '').toLowerCase().includes(q) ||
+          (t.type || '').toLowerCase().includes(q) ||
+          (t.mode || '').toLowerCase().includes(q) ||
+          fmtDateDisplay(t.date).includes(q)
+        );
+      }
+
+      list = [...list].sort((a, b) => state.sortNewest ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date));
+      const total = list.length;
+      const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * state.pageSize;
+      const slice = list.slice(start, start + state.pageSize);
+
+      const tbody = document.getElementById('txn-tbody');
+      if (!slice.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="py-10 text-center text-slate-400">No matching transactions found.</td></tr>';
+      } else {
+        tbody.innerHTML = slice.map(t => `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2.5 px-3 whitespace-nowrap tabular-nums text-slate-700">${fmtDateDisplay(t.date)}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">
+              <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium ${String(t.mode).toLowerCase() === 'cash' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}">${escapeHtml(t.mode)}</span>
+            </td>
+            <td class="py-2.5 px-3 text-right tabular-nums whitespace-nowrap ${t.received > 0 ? 'text-emerald-600 font-semibold' : 'text-slate-300'}">${t.received > 0 ? fmtINR(t.received, true) : '0'}</td>
+            <td class="py-2.5 px-3 text-right tabular-nums whitespace-nowrap ${t.paid > 0 ? 'text-rose-600 font-semibold' : 'text-slate-300'}">${t.paid > 0 ? fmtINR(t.paid, true) : '0'}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-slate-800 font-medium">${escapeHtml(t.type)}</td>
+            <td class="py-2.5 px-3 text-slate-600">${escapeHtml(t.description)}</td>
+            <td class="py-2.5 px-3 text-right tabular-nums whitespace-nowrap text-slate-700">${fmtINR(t.cashHolding, true)}</td>
+            <td class="py-2.5 px-3 text-right tabular-nums whitespace-nowrap text-slate-700">${fmtINR(t.bankHolding, true)}</td>
+            <td class="py-2.5 px-2 text-center">
+              <button type="button" data-del-id="${escapeHtml(t.id)}" class="p-1 text-slate-300 hover:text-rose-600 rounded transition" title="Delete row">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>`).join('');
+
+        tbody.querySelectorAll('button[data-del-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.delId;
+            state.transactions = state.transactions.filter(x => x.id !== id);
+            persistData();
+            renderAll();
+            showToast('Transaction removed', 'info');
+          });
+        });
+      }
+
+      document.getElementById('txn-page-info').textContent = total === 0
+        ? 'Showing 0 of 0'
+        : `Showing ${start + 1}–${Math.min(start + state.pageSize, total)} of ${total}`;
+      document.getElementById('btn-prev-page').disabled = state.page <= 1;
+      document.getElementById('btn-next-page').disabled = state.page >= totalPages;
+    }
+
+    // =========================================================================
+    // 6. PDF ANALYSIS REPORT GENERATOR (Monthwise, Quarterwise, Yearwise)
+    // =========================================================================
+    function generatePdfAnalysisReport(options) {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('PDF library did not load. Please check your internet connection.', 'error');
+        return;
+      }
+      const txns = getFilteredTransactions();
+      if (!txns.length) {
+        showToast('No transactions available to export. Upload data or clear filters.', 'error');
+        return;
+      }
+
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageW = doc.internal.pageSize.getWidth();
+        const pageH = doc.internal.pageSize.getHeight();
+        const margin = 14;
+        const contentW = pageW - margin * 2;
+        let y = 16;
+
+        const ensureSpace = (needed = 24) => {
+          if (y + needed > pageH - 16) {
+            doc.addPage();
+            y = 18;
+          }
+        };
+
+        const addSectionHeading = (title) => {
+          ensureSpace(16);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(12);
+          doc.setTextColor(30, 41, 59);
+          doc.text(title, margin, y);
+          y += 2;
+          doc.setDrawColor(79, 70, 229);
+          doc.setLineWidth(0.6);
+          doc.line(margin, y, margin + 32, y);
+          y += 5;
+        };
+
+        // Top Header Band
+        doc.setFillColor(79, 70, 229);
+        doc.rect(0, 0, pageW, 28, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(16);
+        doc.setTextColor(255, 255, 255);
+        doc.text(String(options.title || 'LedgerFlow Financial Analysis Report'), margin, 12);
+
+        const scopeLabel = options.scope === 'all'
+          ? 'Monthwise + Quarterwise + Yearwise'
+          : options.scope.charAt(0).toUpperCase() + options.scope.slice(1);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(224, 231, 255);
+        doc.text(`Scope: ${scopeLabel}  |  Generated: ${new Date().toLocaleString('en-IN')}  |  ${getFilterDescription()}`, margin, 20);
+        y = 36;
+
+        // Executive KPI Summary
+        const totalRec = txns.reduce((s, t) => s + (Number(t.received) || 0), 0);
+        const totalPaid = txns.reduce((s, t) => s + (Number(t.paid) || 0), 0);
+        const net = totalRec - totalPaid;
+        const savingsRate = totalRec > 0 ? ((net / totalRec) * 100).toFixed(1) + '%' : 'N/A';
+        const sorted = getChronological(txns);
+        const latest = sorted[sorted.length - 1];
+        const cashBal = Number(latest.cashHolding) || 0;
+        const bankBal = Number(latest.bankHolding) || 0;
+
+        addSectionHeading('Executive Summary');
+        const kpis = [
+          { label: 'Total Received', val: fmtPdfRs(totalRec), color: [16, 185, 129] },
+          { label: 'Total Paid', val: fmtPdfRs(totalPaid), color: [244, 63, 94] },
+          { label: 'Net Cash Flow', val: fmtPdfRs(net), color: net >= 0 ? [16, 185, 129] : [244, 63, 94] },
+          { label: 'Savings Rate', val: savingsRate, color: [79, 70, 229] }
+        ];
+        const boxW = (contentW - 9) / 4;
+        kpis.forEach((k, idx) => {
+          const x = margin + idx * (boxW + 3);
+          doc.setFillColor(248, 250, 252);
+          doc.setDrawColor(226, 232, 240);
+          doc.roundedRect(x, y, boxW, 18, 2, 2, 'FD');
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(100, 116, 139);
+          doc.text(k.label, x + 3, y + 6);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10.5);
+          doc.setTextColor(k.color[0], k.color[1], k.color[2]);
+          doc.text(k.val, x + 3, y + 13.5);
+        });
+        y += 22;
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(71, 85, 105);
+        doc.text(
+          `Transactions: ${txns.length}  |  Range: ${fmtDateDisplay(sorted[0].date)} to ${fmtDateDisplay(latest.date)}  |  End Cash: ${fmtPdfRs(cashBal)}  |  End Bank: ${fmtPdfRs(bankBal)}  |  Combined Holding: ${fmtPdfRs(cashBal + bankBal)}`,
+          margin, y
+        );
+        y += 8;
+
+        // Smart Insights
+        if (options.incInsights) {
+          addSectionHeading('Key Insights');
+          const insights = computeInsights(txns, true);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9);
+          doc.setTextColor(51, 65, 85);
+          insights.forEach(line => {
+            const wrapped = doc.splitTextToSize(`• ${line}`, contentW - 2);
+            ensureSpace(wrapped.length * 4.5 + 2);
+            doc.text(wrapped, margin + 1, y);
+            y += wrapped.length * 4.5 + 1.5;
+          });
+          y += 4;
+        }
+
+        // Helper for Period Tables
+        const renderPeriodTable = (period, heading) => {
+          const rows = computePeriodSummaries(txns, period);
+          addSectionHeading(heading);
+          const body = rows.map(r => {
+            const nf = r.received - r.paid;
+            const sr = r.received > 0 ? ((nf / r.received) * 100).toFixed(1) + '%' : '-';
+            return [
+              r.label,
+              String(r.count),
+              fmtPdfRs(r.received),
+              fmtPdfRs(r.paid),
+              fmtPdfRs(nf),
+              sr,
+              fmtPdfRs(r.cashHolding),
+              fmtPdfRs(r.bankHolding)
+            ];
+          });
+          const last = rows[rows.length - 1];
+          body.push([
+            'TOTAL',
+            String(txns.length),
+            fmtPdfRs(totalRec),
+            fmtPdfRs(totalPaid),
+            fmtPdfRs(net),
+            savingsRate,
+            last ? fmtPdfRs(last.cashHolding) : 'Rs. 0',
+            last ? fmtPdfRs(last.bankHolding) : 'Rs. 0'
+          ]);
+
+          doc.autoTable({
+            startY: y,
+            margin: { left: margin, right: margin },
+            head: [['Period', 'Txns', 'Received', 'Paid', 'Net Flow', 'Savings %', 'End Cash', 'End Bank']],
+            body,
+            theme: 'grid',
+            styles: { fontSize: 7.8, cellPadding: 2.2, textColor: [30, 41, 59] },
+            headStyles: { fillColor: [79, 70, 229], textColor: 255, fontStyle: 'bold' },
+            columnStyles: {
+              1: { halign: 'right' },
+              2: { halign: 'right' },
+              3: { halign: 'right' },
+              4: { halign: 'right' },
+              5: { halign: 'right' },
+              6: { halign: 'right' },
+              7: { halign: 'right' }
+            },
+            didParseCell: data => {
+              if (data.row.index === body.length - 1 && data.section === 'body') {
+                data.cell.styles.fontStyle = 'bold';
+                data.cell.styles.fillColor = [241, 245, 249];
+              }
+            }
+          });
+          y = doc.lastAutoTable.finalY + 8;
+        };
+
+        if (options.scope === 'all' || options.scope === 'monthly') renderPeriodTable('monthly', 'Monthwise Summary');
+        if (options.scope === 'all' || options.scope === 'quarterly') renderPeriodTable('quarterly', 'Quarterwise Summary');
+        if (options.scope === 'all' || options.scope === 'yearly') renderPeriodTable('yearly', 'Yearwise Summary');
+
+        // Category & Mode Split
+        if (options.incCategories) {
+          const cats = computeCategoryTotals(txns);
+          if (cats.length) {
+            addSectionHeading('Spending by Type of Transaction');
+            doc.autoTable({
+              startY: y,
+              margin: { left: margin, right: margin },
+              head: [['Type Of Transaction', 'Total Paid', '% Share']],
+              body: cats.map(c => [
+                c.type,
+                fmtPdfRs(c.amount),
+                totalPaid > 0 ? `${((c.amount / totalPaid) * 100).toFixed(1)}%` : '0%'
+              ]),
+              theme: 'striped',
+              styles: { fontSize: 8.5, cellPadding: 2.3 },
+              headStyles: { fillColor: [15, 23, 42], textColor: 255 },
+              columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' } }
+            });
+            y = doc.lastAutoTable.finalY + 8;
+          }
+
+          const modes = computeModeTotals(txns);
+          if (modes.length) {
+            addSectionHeading('Breakdown by Payment Mode');
+            doc.autoTable({
+              startY: y,
+              margin: { left: margin, right: margin },
+              head: [['Mode', 'Txns', 'Total Received', 'Total Paid', 'Net']],
+              body: modes.map(m => [
+                m.mode,
+                String(m.count),
+                fmtPdfRs(m.received),
+                fmtPdfRs(m.paid),
+                fmtPdfRs(m.received - m.paid)
+              ]),
+              theme: 'striped',
+              styles: { fontSize: 8.5, cellPadding: 2.3 },
+              headStyles: { fillColor: [14, 165, 233], textColor: 255 },
+              columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } }
+            });
+            y = doc.lastAutoTable.finalY + 8;
+          }
+        }
+
+        // Budget vs Actual
+        if (options.incBudget) {
+          const monthCount = Math.max(1, new Set(txns.map(t => t.date.slice(0, 7))).size);
+          const paidByCat = {};
+          txns.forEach(t => { if (t.paid > 0) paidByCat[t.type] = (paidByCat[t.type] || 0) + t.paid; });
+          const allCats = [...new Set([...Object.keys(paidByCat), ...Object.keys(state.budgets)])].sort();
+          if (allCats.length) {
+            addSectionHeading(`Budget vs Avg Monthly Actual (${monthCount} mo)`);
+            doc.autoTable({
+              startY: y,
+              margin: { left: margin, right: margin },
+              head: [['Category', 'Monthly Budget', 'Avg Actual', 'Variance', 'Status']],
+              body: allCats.map(c => {
+                const lim = Number(state.budgets[c]) || 0;
+                const act = (paidByCat[c] || 0) / monthCount;
+                const diff = lim - act;
+                const status = lim === 0 ? 'No Limit' : (diff >= 0 ? 'Under Budget' : 'Over Budget');
+                return [c, fmtPdfRs(lim), fmtPdfRs(act), fmtPdfRs(diff), status];
+              }),
+              theme: 'grid',
+              styles: { fontSize: 8.2, cellPadding: 2.2 },
+              headStyles: { fillColor: [16, 185, 129], textColor: 255 },
+              columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' } }
+            });
+            y = doc.lastAutoTable.finalY + 8;
+          }
+        }
+
+        // Top 5 Largest Expenses
+        if (options.incTopExp) {
+          const top5 = txns.filter(t => t.paid > 0).sort((a, b) => b.paid - a.paid).slice(0, 5);
+          if (top5.length) {
+            addSectionHeading('Top 5 Largest Expenses');
+            doc.autoTable({
+              startY: y,
+              margin: { left: margin, right: margin },
+              head: [['Date', 'Type', 'Mode', 'Description', 'Amount']],
+              body: top5.map(t => [fmtDateDisplay(t.date), t.type, t.mode, t.description || '-', fmtPdfRs(t.paid)]),
+              theme: 'striped',
+              styles: { fontSize: 8, cellPadding: 2.2 },
+              headStyles: { fillColor: [244, 63, 94], textColor: 255 },
+              columnStyles: { 4: { halign: 'right' } }
+            });
+            y = doc.lastAutoTable.finalY + 8;
+          }
+        }
+
+        // Embedded Chart Snapshots (from active rendered canvases)
+        if (options.incCharts) {
+          const chartEntries = [
+            { key: 'trend', label: 'Received vs Paid Trend' },
+            { key: 'holdings', label: 'Cash & Bank Holding Trend' },
+            { key: 'netFlow', label: 'Net Savings Flow' },
+            { key: 'cumulative', label: 'Cumulative Cash Flow' },
+            { key: 'weekday', label: 'Spending by Day of Week' },
+            { key: 'stackedCat', label: 'Category Mix Over Time' },
+            { key: 'budget', label: 'Budget vs Actual' }
+          ];
+          const available = chartEntries.filter(c => state.charts[c.key] && state.charts[c.key].canvas);
+          if (available.length) {
+            addSectionHeading('Visual Charts');
+            available.forEach(c => {
+              try {
+                const canvas = state.charts[c.key].canvas;
+                const imgData = canvas.toDataURL('image/png', 1.0);
+                const imgRatio = canvas.height > 0 && canvas.width > 0 ? canvas.height / canvas.width : 0.45;
+                const drawW = contentW;
+                const drawH = Math.min(72, Math.max(40, drawW * imgRatio));
+                ensureSpace(drawH + 12);
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(9.5);
+                doc.setTextColor(51, 65, 85);
+                doc.text(c.label, margin, y);
+                y += 3;
+                doc.addImage(imgData, 'PNG', margin, y, drawW, drawH);
+                y += drawH + 8;
+              } catch (e) {
+                // Skip individual chart if canvas snapshot fails
+              }
+            });
+          }
+        }
+
+        // Page Footers
+        const pageCount = doc.internal.getNumberOfPages();
+        for (let p = 1; p <= pageCount; p++) {
+          doc.setPage(p);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(148, 163, 184);
+          doc.text(`LedgerFlow Analysis Report  •  Page ${p} of ${pageCount}`, margin, pageH - 8);
+        }
+
+        const safeFileScope = options.scope === 'all' ? 'executive' : options.scope;
+        doc.save(`LedgerFlow_${safeFileScope}_analysis.pdf`);
+        closeModal('modal-pdf');
+        showToast('PDF analysis report downloaded!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to generate PDF. Please try again.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 7. EXCEL / CSV IMPORT & EXPORT
+    // =========================================================================
+    function handleFileSelected(file) {
+      if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel parser library is unavailable. Please check internet access.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array', cellDates: false });
+          state.pendingWorkbook = workbook;
+          document.getElementById('import-filename').textContent = file.name;
+
+          const sheetSel = document.getElementById('import-sheet-select');
+          sheetSel.innerHTML = workbook.SheetNames.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+          loadSheetForPreview(workbook.SheetNames[0]);
+          document.getElementById('import-preview').classList.remove('hidden');
+        } catch (err) {
+          showToast('Could not read file. Please upload a valid .xlsx, .xls, or .csv file.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function loadSheetForPreview(sheetName) {
+      const sheet = state.pendingWorkbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true });
+      if (!rows.length) {
+        showToast('That sheet appears to be empty.', 'error');
+        return;
+      }
+      const headers = Object.keys(rows[0]);
+      state.pendingHeaders = headers;
+      state.pendingRows = rows;
+      state.columnMap = {};
+
+      CANONICAL_FIELDS.forEach(field => {
+        const match = headers.find(h => {
+          const ch = cleanHeader(h);
+          return ch === field.key.toLowerCase() || field.aliases.includes(ch);
+        });
+        if (match) state.columnMap[field.key] = match;
+        else {
+          const partial = headers.find(h => field.aliases.some(a => cleanHeader(h).includes(a)));
+          state.columnMap[field.key] = partial || '';
+        }
+      });
+
+      const mapperEl = document.getElementById('column-mapper');
+      mapperEl.innerHTML = CANONICAL_FIELDS.map(f => {
+        const opts = `<option value="">(Skip)</option>` + headers.map(h =>
+          `<option value="${escapeHtml(h)}" ${state.columnMap[f.key] === h ? 'selected' : ''}>${escapeHtml(String(h).replace(/\u00a0/g, ' ').trim())}</option>`
+        ).join('');
+        return `
+          <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
+            <label class="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">${f.label}</label>
+            <select data-map-key="${f.key}" class="map-select w-full text-xs bg-white border border-slate-200 rounded px-2 py-1">${opts}</select>
+          </div>`;
+      }).join('');
+
+      mapperEl.querySelectorAll('.map-select').forEach(sel => {
+        sel.addEventListener('change', () => {
+          state.columnMap[sel.dataset.mapKey] = sel.value;
+        });
+      });
+    }
+
+    function commitImport() {
+      const m = state.columnMap;
+      if (!m.date) {
+        showToast('Please map the Date column before importing.', 'error');
+        return;
+      }
+      const parsed = [];
+      state.pendingRows.forEach((row, idx) => {
+        const isoDate = parseExcelDate(row[m.date]);
+        if (!isoDate) return;
+        const received = m.received ? parseNumber(row[m.received]) : 0;
+        const paid = m.paid ? parseNumber(row[m.paid]) : 0;
+        if (received === 0 && paid === 0 && !String(row[m.description] || '').trim()) return;
+
+        parsed.push({
+          id: `imp_${Date.now()}_${idx}`,
+          date: isoDate,
+          mode: m.mode ? (String(row[m.mode] || 'Cash').trim() || 'Cash') : 'Cash',
+          received,
+          paid,
+          type: m.type ? (String(row[m.type] || 'General').trim() || 'General') : 'General',
+          description: m.description ? String(row[m.description] || '').trim() : '',
+          cashHolding: m.cashHolding ? parseNumber(row[m.cashHolding]) : 0,
+          bankHolding: m.bankHolding ? parseNumber(row[m.bankHolding]) : 0
+        });
+      });
+
+      if (!parsed.length) {
+        showToast('No valid transaction rows found. Check the Date column format.', 'error');
+        return;
+      }
+
+      const replace = document.getElementById('import-replace').checked;
+      state.transactions = replace ? parsed : [...state.transactions, ...parsed];
+      state.sourceMode = 'uploaded';
+      state.sourceFileName = document.getElementById('import-filename').textContent;
+      state.filters = { year: 'ALL', quarter: 'ALL', month: 'ALL', mode: 'ALL', type: 'ALL' };
+      state.page = 1;
+
+      persistData();
+      closeModal('modal-upload');
+      renderAll();
+      showToast(`Imported ${parsed.length} transactions successfully!`, 'success');
+    }
+
+    function downloadTemplateXlsx() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel library unavailable. Check internet access.', 'error');
+        return;
+      }
+      const wsData = [
+        ['Date', 'Mode', 'Received', 'Paid', 'Type Of Transaction', 'Description', 'Cash Holding', 'Bank Holding'],
+        ['14-08-2025', 'Cash', 0, 70,  'Food',                'veg thali- svc canteen',           5800, 15299],
+        ['14-08-2025', 'Cash', 0, 700, 'Capital Expenditure', 'Pillow, Suspain, mug, umbrella',   5100, 15299],
+        ['14-08-2025', 'UPI',  0, 39,  'Grocery',             'chinni, chai patti, bartan Sabun', 5090, 15299],
+        ['14-08-2025', 'Cash', 0, 10,  'Grocery',             'Milk Packet',                      5090, 15299]
+      ];
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(wsData);
+      ws['!cols'] = [{ wch: 13 }, { wch: 10 }, { wch: 11 }, { wch: 10 }, { wch: 22 }, { wch: 34 }, { wch: 14 }, { wch: 14 }];
+      XLSX.utils.book_append_sheet(wb, ws, 'Transactions');
+      XLSX.writeFile(wb, 'LedgerFlow_Template.xlsx');
+      showToast('Template Excel downloaded!', 'success');
+    }
+
+    function downloadCsv(filename, headers, rows) {
+      const csv = [
+        headers.join(','),
+        ...rows.map(r => r.map(v => {
+          const s = String(v ?? '');
+          return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        }).join(','))
+      ].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // 8. UI HELPERS & EVENT WIRING
+    // =========================================================================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function updateTabUI() {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
+      });
+      ['overview', 'analytics', 'summaries', 'budget', 'transactions'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', state.activeTab !== t);
+      });
+    }
+
+    function setActiveGroup(selector, activeBtn, activeCls, inactiveCls) {
+      document.querySelectorAll(selector).forEach(b => {
+        b.className = b === activeBtn ? activeCls : inactiveCls;
+      });
+    }
+
+    function wireEvents() {
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          updateTabUI();
+          renderAll();
+        });
+      });
+
+      // Filters
+      ['year', 'quarter', 'month', 'mode', 'type'].forEach(k => {
+        document.getElementById(`filter-${k}`).addEventListener('change', e => {
+          state.filters[k] = e.target.value;
+          if (k === 'quarter' && e.target.value !== 'ALL') state.filters.month = 'ALL';
+          if (k === 'month' && e.target.value !== 'ALL') state.filters.quarter = 'ALL';
+          state.page = 1;
+          renderAll();
+        });
+      });
+
+      document.getElementById('btn-reset-filters').addEventListener('click', () => {
+        state.filters = { year: 'ALL', quarter: 'ALL', month: 'ALL', mode: 'ALL', type: 'ALL' };
+        state.page = 1;
+        renderAll();
+      });
+
+      // Trend chart toggles
+      document.querySelectorAll('.trend-period-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.trendPeriod = btn.dataset.trendPeriod;
+          setActiveGroup('.trend-period-btn', btn,
+            'trend-period-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-slate-900 shadow-sm',
+            'trend-period-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600');
+          renderOverviewCharts(getFilteredTransactions());
+        });
+      });
+
+      document.querySelectorAll('.trend-style-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.trendStyle = btn.dataset.trendStyle;
+          setActiveGroup('.trend-style-btn', btn,
+            'trend-style-btn px-2 py-1 rounded-md text-xs font-medium bg-white text-slate-900 shadow-sm',
+            'trend-style-btn px-2 py-1 rounded-md text-xs font-medium text-slate-600');
+          renderOverviewCharts(getFilteredTransactions());
+        });
+      });
+
+      // Analytics toggles
+      document.querySelectorAll('.stack-period-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.stackPeriod = btn.dataset.stackPeriod;
+          setActiveGroup('.stack-period-btn', btn,
+            'stack-period-btn px-2 py-1 rounded-md text-[11px] font-medium bg-white text-slate-900 shadow-sm',
+            'stack-period-btn px-2 py-1 rounded-md text-[11px] font-medium text-slate-600');
+          renderAnalyticsView(getFilteredTransactions());
+        });
+      });
+
+      document.querySelectorAll('.growth-period-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.growthPeriod = btn.dataset.growthPeriod;
+          setActiveGroup('.growth-period-btn', btn,
+            'growth-period-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-slate-900 shadow-sm',
+            'growth-period-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600');
+          renderAnalyticsView(getFilteredTransactions());
+        });
+      });
+
+      // Summary mode toggles
+      document.querySelectorAll('.sum-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.summaryMode = btn.dataset.sumMode;
+          setActiveGroup('.sum-mode-btn', btn,
+            'sum-mode-btn px-3 py-1.5 rounded-md text-xs font-medium bg-white text-slate-900 shadow-sm',
+            'sum-mode-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600');
+          renderSummaries(getFilteredTransactions());
+        });
+      });
+
+      // Auto-suggest budgets
+      document.getElementById('btn-auto-budget').addEventListener('click', () => {
+        const txns = getFilteredTransactions();
+        const months = new Set(txns.map(t => t.date.slice(0, 7)));
+        const count = Math.max(1, months.size);
+        const bufferPct = parseFloat(document.getElementById('budget-buffer').value) || 0;
+        const mult = 1 + bufferPct / 100;
+
+        const totals = {};
+        txns.forEach(t => { if (t.paid > 0) totals[t.type] = (totals[t.type] || 0) + t.paid; });
+        Object.entries(totals).forEach(([cat, amt]) => {
+          state.budgets[cat] = Math.max(50, Math.round(((amt / count) * mult) / 50) * 50);
+        });
+        persistBudgets();
+        renderBudgetView(txns);
+        showToast('Budgets updated from your spending average!', 'success');
+      });
+
+      // Source banner actions
+      document.getElementById('btn-only-user-sample').addEventListener('click', () => {
+        state.transactions = USER_PROVIDED_ROWS.map(r => ({ ...r }));
+        state.sourceMode = 'user4';
+        state.filters = { year: 'ALL', quarter: 'ALL', month: 'ALL', mode: 'ALL', type: 'ALL' };
+        persistData();
+        renderAll();
+        showToast('Loaded your 4 sample rows from 14-08-2025', 'info');
+      });
+
+      document.getElementById('btn-reset-demo').addEventListener('click', () => {
+        state.transactions = DEMO_SEED_ROWS.map(r => ({ ...r }));
+        state.sourceMode = 'demo';
+        state.filters = { year: 'ALL', quarter: 'ALL', month: 'ALL', mode: 'ALL', type: 'ALL' };
+        persistData();
+        renderAll();
+        showToast('Restored multi-month demo dataset', 'info');
+      });
+
+      document.getElementById('btn-clear-data').addEventListener('click', () => {
+        state.transactions = [];
+        state.sourceMode = 'custom';
+        state.filters = { year: 'ALL', quarter: 'ALL', month: 'ALL', mode: 'ALL', type: 'ALL' };
+        persistData();
+        renderAll();
+        showToast('Cleared all transactions. Upload an Excel file or add an entry.', 'info');
+      });
+
+      // Transactions search, sort & pagination
+      document.getElementById('txn-search').addEventListener('input', e => {
+        state.searchQuery = e.target.value;
+        state.page = 1;
+        renderTransactionsTable(getFilteredTransactions());
+      });
+
+      document.getElementById('btn-sort-date').addEventListener('click', () => {
+        state.sortNewest = !state.sortNewest;
+        document.getElementById('sort-label').textContent = state.sortNewest ? 'Newest first' : 'Oldest first';
+        renderTransactionsTable(getFilteredTransactions());
+      });
+
+      document.getElementById('btn-prev-page').addEventListener('click', () => {
+        if (state.page > 1) { state.page--; renderTransactionsTable(getFilteredTransactions()); }
+      });
+      document.getElementById('btn-next-page').addEventListener('click', () => {
+        state.page++;
+        renderTransactionsTable(getFilteredTransactions());
+      });
+
+      // Export CSVs
+      document.getElementById('btn-export-csv').addEventListener('click', () => {
+        const txns = getFilteredTransactions();
+        downloadCsv(
+          'transactions_filtered.csv',
+          ['Date', 'Mode', 'Received', 'Paid', 'Type Of Transaction', 'Description', 'Cash Holding', 'Bank Holding'],
+          txns.map(t => [fmtDateDisplay(t.date), t.mode, t.received, t.paid, t.type, t.description, t.cashHolding, t.bankHolding])
+        );
+        showToast('Exported filtered transactions CSV', 'success');
+      });
+
+      document.getElementById('btn-export-summary').addEventListener('click', () => {
+        const txns = getFilteredTransactions();
+        const mode = state.summaryMode === 'matrix' ? 'monthly' : state.summaryMode;
+        const rows = computePeriodSummaries(txns, mode);
+        downloadCsv(
+          `summary_${mode}.csv`,
+          ['Period', 'Transactions', 'Received', 'Paid', 'Net Flow', 'End Cash Holding', 'End Bank Holding'],
+          rows.map(r => [r.label, r.count, r.received, r.paid, r.received - r.paid, r.cashHolding, r.bankHolding])
+        );
+        showToast(`Exported ${mode} summary CSV`, 'success');
+      });
+
+      // PDF Export Modal
+      const openPdfModal = (defaultScope) => {
+        if (defaultScope) {
+          const radio = document.querySelector(`#form-export-pdf input[name="pdfScope"][value="${defaultScope}"]`);
+          if (radio) radio.checked = true;
+        }
+        openModal('modal-pdf');
+      };
+      document.getElementById('btn-open-pdf').addEventListener('click', () => openPdfModal('all'));
+      document.getElementById('btn-export-summary-pdf').addEventListener('click', () => {
+        const mapped = state.summaryMode === 'matrix' ? 'monthly' : state.summaryMode;
+        openPdfModal(mapped);
+      });
+      document.getElementById('btn-close-pdf').addEventListener('click', () => closeModal('modal-pdf'));
+      document.getElementById('btn-cancel-pdf').addEventListener('click', () => closeModal('modal-pdf'));
+      document.getElementById('form-export-pdf').addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        generatePdfAnalysisReport({
+          title: fd.get('pdfTitle'),
+          scope: fd.get('pdfScope') || 'all',
+          incInsights: fd.get('incInsights') === 'on',
+          incCategories: fd.get('incCategories') === 'on',
+          incBudget: fd.get('incBudget') === 'on',
+          incTopExp: fd.get('incTopExp') === 'on',
+          incCharts: fd.get('incCharts') === 'on'
+        });
+      });
+
+      // Template download
+      document.getElementById('btn-download-template').addEventListener('click', downloadTemplateXlsx);
+
+      // Upload modal
+      document.getElementById('btn-open-upload').addEventListener('click', () => openModal('modal-upload'));
+      document.getElementById('btn-close-upload').addEventListener('click', () => closeModal('modal-upload'));
+      const dropZone = document.getElementById('drop-zone');
+      const fileInput = document.getElementById('file-input');
+      dropZone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', e => handleFileSelected(e.target.files[0]));
+      ['dragenter', 'dragover'].forEach(evt => dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        dropZone.classList.add('drop-active');
+      }));
+      ['dragleave', 'drop'].forEach(evt => dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        dropZone.classList.remove('drop-active');
+      }));
+      dropZone.addEventListener('drop', e => {
+        const f = e.dataTransfer?.files?.[0];
+        if (f) handleFileSelected(f);
+      });
+      document.getElementById('import-sheet-select').addEventListener('change', e => loadSheetForPreview(e.target.value));
+      document.getElementById('btn-confirm-import').addEventListener('click', commitImport);
+
+      // Add Transaction modal
+      document.getElementById('btn-open-add').addEventListener('click', () => {
+        const today = new Date().toISOString().slice(0, 10);
+        document.querySelector('#form-add-txn [name="date"]').value = today;
+        openModal('modal-add');
+      });
+      document.getElementById('btn-close-add').addEventListener('click', () => closeModal('modal-add'));
+      document.getElementById('btn-cancel-add').addEventListener('click', () => closeModal('modal-add'));
+      document.getElementById('form-add-txn').addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const received = parseNumber(fd.get('received'));
+        const paid = parseNumber(fd.get('paid'));
+        const mode = String(fd.get('mode') || 'Cash');
+        const sorted = getChronological(state.transactions);
+        const last = sorted[sorted.length - 1] || { cashHolding: 0, bankHolding: 0 };
+
+        let cashHolding = fd.get('cashHolding') !== '' ? parseNumber(fd.get('cashHolding')) : last.cashHolding;
+        let bankHolding = fd.get('bankHolding') !== '' ? parseNumber(fd.get('bankHolding')) : last.bankHolding;
+        if (fd.get('cashHolding') === '' && mode.toLowerCase() === 'cash') {
+          cashHolding = last.cashHolding + received - paid;
+        }
+        if (fd.get('bankHolding') === '' && mode.toLowerCase() !== 'cash') {
+          bankHolding = last.bankHolding + received - paid;
+        }
+
+        const isoDate = String(fd.get('date'));
+        if (!isValidIsoDate(isoDate)) {
+          showToast('Please enter a valid date.', 'error');
+          return;
+        }
+
+        state.transactions.push({
+          id: `add_${Date.now()}`,
+          date: isoDate,
+          mode,
+          received,
+          paid,
+          type: String(fd.get('type')).trim() || 'General',
+          description: String(fd.get('description')).trim(),
+          cashHolding,
+          bankHolding
+        });
+        if (state.sourceMode === 'demo' || state.sourceMode === 'user4') state.sourceMode = 'custom';
+        persistData();
+        e.target.reset();
+        closeModal('modal-add');
+        renderAll();
+        showToast('Transaction added!', 'success');
+      });
+
+      // Add Budget Category modal
+      document.getElementById('btn-add-budget-cat').addEventListener('click', () => openModal('modal-budget-cat'));
+      document.getElementById('btn-close-budget-cat').addEventListener('click', () => closeModal('modal-budget-cat'));
+      document.getElementById('btn-cancel-budget-cat').addEventListener('click', () => closeModal('modal-budget-cat'));
+      document.getElementById('form-budget-cat').addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const name = String(fd.get('catName')).trim();
+        const limit = parseNumber(fd.get('catLimit'));
+        if (name) {
+          state.budgets[name] = Math.max(0, limit);
+          persistBudgets();
+          e.target.reset();
+          closeModal('modal-budget-cat');
+          renderBudgetView(getFilteredTransactions());
+          showToast(`Added budget for ${name}`, 'success');
+        }
+      });
+
+      // Close modals on backdrop click
+      ['modal-pdf', 'modal-upload', 'modal-add', 'modal-budget-cat'].forEach(id => {
+        document.getElementById(id).addEventListener('click', e => {
+          if (e.target.id === id) closeModal(id);
+        });
+      });
+    }
+
+    // Boot
+    initState();
+    wireEvents();
+    renderAll();
+  </script>
+</body>
+</html>
